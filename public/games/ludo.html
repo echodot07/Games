@@ -1,0 +1,139 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ludo</title><link rel="stylesheet" href="common.css"><style>
+.layout{display:grid;grid-template-columns:minmax(0,640px) 300px;gap:22px;justify-content:center;align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:1fr}}
+.stage{position:relative;perspective:1600px;perspective-origin:50% 0;padding:8px 0 30px}
+.board{transform:rotateX(26deg);transform-origin:50% 60%;transform-style:preserve-3d;box-shadow:0 18px 0 #1a1528,0 30px 40px #000a;position:relative;width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(15,1fr);grid-template-rows:repeat(15,1fr);background:#0c0a15;border-radius:14px;overflow:hidden;border:3px solid #2a2340;user-select:none}
+.cell{border:1px solid #00000022;display:grid;place-items:center;font-size:clamp(.6rem,2vw,1rem);color:#0006}
+.track{background:#f3eee2}
+.inner{position:absolute;background:#f3eee2;border-radius:12%;box-shadow:inset 0 0 0 3px #0002}
+.centre{position:absolute;left:40%;top:40%;width:20%;height:20%;background:conic-gradient(from -45deg,#5fd39a 0 90deg,#f8bd59 0 180deg,#4fb3ff 0 270deg,#ef5b5b 0)}
+#tokens{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}
+/* 3D pawns: a shadow disc on the board with an upright pawn standing on it */
+.tok{position:absolute;width:5.4%;height:5.4%;border-radius:50%;border:0;background:radial-gradient(#0007,#0000 70%);transform:translate(-50%,-50%);transform-style:preserve-3d;transition:left .35s,top .35s;padding:0;z-index:2;pointer-events:auto}
+.pawn{position:absolute;left:50%;bottom:50%;width:118%;height:205%;transform-origin:50% 100%;transform:translateX(-50%) rotateX(-26deg);pointer-events:none;filter:drop-shadow(0 2px 2px #0006)}
+.pawn svg{width:100%;height:100%;display:block;overflow:visible}
+.tok.can{cursor:pointer;z-index:3}
+.tok.can::before{content:"";position:absolute;inset:-18%;border-radius:50%;border:3px solid #fff;box-shadow:0 0 12px #fff;animation:ring .8s infinite alternate}
+.tok.can .pawn{animation:hop .8s ease-in-out infinite alternate}
+@keyframes ring{to{transform:scale(1.2);opacity:.5}}
+@keyframes hop{to{transform:translateX(-50%) rotateX(-26deg) translateY(-18%)}}
+.pick{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:#0c0a15cc;border-radius:14px}
+.pickBox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;width:min(92%,440px);text-align:center;box-shadow:0 20px 50px #000c}
+.pickBox h2{margin:0 0 4px}.pickGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.pc{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px 8px;border-radius:12px;border:3px solid transparent;background:#120f20;color:var(--text);font-weight:800;cursor:pointer}
+.pc .pv{width:44px;height:70px}.pc small{color:var(--muted);font-weight:700;min-height:1.2em}
+.pc.mine{border-color:#fff;box-shadow:0 0 0 3px var(--c)}.pc:disabled{opacity:.55;cursor:default}
+.pc:not(:disabled):hover{border-color:var(--c)}
+.tok:disabled{opacity:1;cursor:default}
+.plist .p{display:flex;align-items:center;gap:10px;padding:9px;border-radius:10px;border:1px solid transparent}
+.plist .p.active{background:#2a2346;border-color:#514969}
+.plist .dot{width:14px;height:14px;border-radius:50%}
+.plist .p span{flex:1;font-weight:700}.plist small{color:var(--muted)}
+.die{display:grid;place-items:center;height:130px;margin:6px 0;border-radius:14px;background:radial-gradient(circle,#2a2346,#171326);box-shadow:inset 0 0 0 2px var(--ring,#514969)}
+.die.roll{animation:spin .4s}@keyframes spin{from{transform:rotate(-200deg) scale(.6)}}
+</style></head><body>
+<header class="top"><div class="brand"><i>🎲</i> Ludo</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="pshade" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".35" stop-color="#fff" stop-opacity=".05"/><stop offset=".75" stop-color="#000" stop-opacity=".15"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient><radialGradient id="phead" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".35" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient></defs></svg>
+<main class="wrap"><div class="layout"><div class="stage"><div class="board" id="board"></div></div>
+<aside style="display:flex;flex-direction:column;gap:14px"><section class="panel"><div class="eyebrow">Players</div><div class="plist" id="plist"></div></section>
+<section class="panel"><div class="eyebrow">Dice</div><div class="die" id="die">🎲</div><button class="primary wide" id="rollBtn">Roll</button><div class="msg" id="msg"></div></section>
+<section class="panel muted" style="font-size:.85rem;line-height:1.5">Roll a 6 to bring a token out. Rolling a 6, capturing, or reaching home earns another roll. Starred and start squares are safe. You need an exact roll to finish.</section></aside></div></main>
+<script src="common.js"></script><script src="net.js"></script><script src="dice3d.js"></script><script>
+const SEATC=['#ef5b5b','#5fd39a','#f8bd59','#4fb3ff'],START=[0,13,26,39],SAFE=[0,8,13,21,26,34,39,47];
+const TRACK=[[6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],[8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]];
+const HOME=[[1,2,3,4,5].map(c=>[7,c]),[1,2,3,4,5].map(r=>[r,7]),[13,12,11,10,9].map(c=>[7,c]),[13,12,11,10,9].map(r=>[r,7])];
+const BASE=[[0,0],[0,9],[9,9],[9,0]],SPOTS=[[2,2],[2,4],[4,2],[4,4]],FIN=[[7.5,6.8],[6.8,7.5],[7.5,8.2],[8.2,7.5]];
+const CNAME=['Red','Green','Yellow','Blue'],PICK_MS=25000;
+// Classic ludo pawn: base, cone body, collar and ball head, shaded so it reads as 3D.
+const PAWN=c=>{const s=(tag,a)=>`<${tag} ${a} fill="currentColor" stroke="#0006"/><${tag} ${a} fill="url(#pshade)"/>`;
+  return `<svg viewBox="0 0 40 70" style="color:${c}">${s('ellipse','cx="20" cy="63" rx="17" ry="5.5"')}${s('path','d="M4 61 Q20 70 36 61 L36 58 Q20 66 4 58Z"')}${s('path','d="M9 58 Q20 64 31 58 L25 31 Q20 34 15 31Z"')}${s('ellipse','cx="20" cy="31" rx="9" ry="3.4"')}<circle cx="20" cy="18" r="11" fill="currentColor" stroke="#0006"/><circle cx="20" cy="18" r="11" fill="url(#phead)"/><ellipse cx="16" cy="13" rx="3" ry="4" fill="#fff" opacity=".7"/></svg>`};
+const DIE=['','⚀','⚁','⚂','⚃','⚄','⚅'];let S=null,busy=false,lastRoll=0,shownOver=false;
+function buildBoard(){
+  const b=$('board'),map={};
+  TRACK.forEach(([r,c],i)=>{map[r+','+c]={cls:'track',bg:null,txt:SAFE.includes(i)&&!START.includes(i)?'★':''}});
+  START.forEach((i,s)=>{const[r,c]=TRACK[i];map[r+','+c].bg=SEATC[s]});
+  HOME.forEach((h,s)=>h.forEach(([r,c])=>map[r+','+c]={cls:'track',bg:SEATC[s],txt:''}));
+  BASE.forEach(([r0,c0],s)=>{for(let r=r0;r<r0+6;r++)for(let c=c0;c<c0+6;c++)map[r+','+c]={cls:'',bg:SEATC[s],txt:''}});
+  let html='';for(let r=0;r<15;r++)for(let c=0;c<15;c++){const m=map[r+','+c]||{cls:'',bg:'transparent',txt:''};html+=`<div class="cell ${m.cls}" style="${m.bg?'background:'+m.bg:''}">${m.txt}</div>`}
+  BASE.forEach(([r,c])=>html+=`<div class="inner" style="left:${(c+1)/15*100}%;top:${(r+1)/15*100}%;width:${4/15*100}%;height:${4/15*100}%"></div>`);
+  b.innerHTML=html+'<div class="centre"></div><div id="tokens"></div>';
+}
+function pos(seat,p,k){if(p<0){const[r,c]=BASE[seat];return[r+SPOTS[k][0],c+SPOTS[k][1]]}if(p<=50){const[r,c]=TRACK[(START[seat]+p)%52];return[r+.5,c+.5]}if(p<=55){const[r,c]=HOME[seat][p-51];return[r+.5,c+.5]}return FIN[seat]}
+const absIdx=(seat,p)=>(START[seat]+p)%52;
+function movable(pi){const d=S.dice;return S.tok[pi].map((p,k)=>(p<0?d===6:p+d<=56)?k:-1).filter(k=>k>=0)}
+function start(players){S={players:players.map(p=>({name:p.name,uid:p.uid,bot:p.bot,color:'#8a84a3',seat:-1})),tok:[],turn:0,dice:0,rollN:0,phase:'pick',pickEnd:Date.now()+PICK_MS,sixes:0,msg:'Pick your color.',winner:-1};shownOver=false;
+  if(S.players.every(p=>p.bot))return finishPick();render()}
+// Each player picks a free color (which also picks their corner). Bots take what is left.
+function pick(pi,c){const p=S.players[pi];if(S.phase!=='pick'||!p||p.bot||!(c>=0&&c<4)||S.players.some(q=>q!==p&&q.seat===c))return;
+  p.seat=c;p.color=SEATC[c];S.msg=p.name+' picked '+CNAME[c]+'.';if(S.players.every(q=>q.bot||q.seat>=0))return finishPick();render()}
+function finishPick(){const free=shuffle([0,1,2,3].filter(c=>!S.players.some(p=>p.seat===c)));
+  S.players.forEach(p=>{if(p.seat<0){p.seat=free.pop();p.color=SEATC[p.seat]}});
+  S.players.sort((a,b)=>a.seat-b.seat);S.tok=S.players.map(()=>[-1,-1,-1,-1]);S.turn=0;begin()}
+setInterval(()=>{if(Net.isHost&&S&&S.phase==='pick'){if(Date.now()>S.pickEnd)finishPick();else render()}},1000);
+function begin(){const p=S.players[S.turn];S.phase='roll';S.msg=p.name+(p.bot?' is rolling…':', roll the dice.');render();if(p.bot){busy=true;setTimeout(()=>{busy=false;roll()},800)}}
+function roll(){
+  if(S.phase!=='roll'||busy)return;const p=S.players[S.turn];S.dice=1+(Math.random()*6|0);S.rollN++;
+  if(S.dice===6&&++S.sixes===3){S.msg=p.name+' rolled three 6s in a row and loses the turn.';return pass()}
+  const m=movable(S.turn);
+  if(!m.length){S.msg=p.name+' rolled '+S.dice+'. No moves.';if(S.dice===6){S.phase='wait';render();busy=true;return setTimeout(()=>{busy=false;begin()},900)}return pass()}
+  S.phase='move';S.msg=p.name+' rolled '+S.dice+(p.bot||m.length===1?'.':'. Pick a token.');render();
+  if(p.bot||m.length===1){busy=true;setTimeout(()=>{busy=false;move(p.bot?botPick(m):m[0])},p.bot?700:450)}
+}
+function pass(){S.phase='wait';S.sixes=0;render();busy=true;setTimeout(()=>{busy=false;S.turn=(S.turn+1)%S.players.length;begin()},1000)}
+function landing(pi,k){const p=S.tok[pi][k],np=p<0?0:p+S.dice,seat=S.players[pi].seat;let caps=[];if(np<=50){const a=absIdx(seat,np);if(!SAFE.includes(a))S.tok.forEach((ts,oi)=>{if(oi!==pi)ts.forEach((q,ok)=>{if(q>=0&&q<=50&&absIdx(S.players[oi].seat,q)===a)caps.push([oi,ok])})})}return{np,caps}}
+function botPick(m){let best=m[0],bs=-1e9;m.forEach(k=>{const p=S.tok[S.turn][k],{np,caps}=landing(S.turn,k);let s=np*.5+caps.length*100+(np===56?80:0)+(p<0?60:0)+(p<=50&&np>50?40:0)+(np<=50&&SAFE.includes(absIdx(S.players[S.turn].seat,np))?20:0);if(s>bs){bs=s;best=k}});return best}
+function move(k){
+  if(S.phase!=='move'||busy||!movable(S.turn).includes(k))return;const pi=S.turn,p=S.players[pi],{np,caps}=landing(pi,k);
+  S.tok[pi][k]=np;caps.forEach(([oi,ok])=>S.tok[oi][ok]=-1);
+  let note='';if(caps.length)note=' Captured '+caps.map(([oi])=>S.players[oi].name).join(', ')+'!';if(np===56)note+=' Token home!';
+  if(S.tok[pi].every(q=>q===56)){S.phase='over';S.winner=pi;S.msg=p.name+' wins! 🎉';return render()}
+  if(S.dice===6||caps.length||np===56){S.msg=p.name+' moved.'+note+' Roll again!';S.phase='wait';render();busy=true;setTimeout(()=>{busy=false;if(S.dice!==6)S.sixes=0;begin()},700)}
+  else{S.msg=p.name+' moved.'+note;pass()}
+}
+function onAction(seat,a){
+  if(!S)return;
+  if(a.a==='again'&&S.phase==='over'&&Net.isHost)return start(S.players);
+  if(a.a==='pick'&&seat>=0)return pick(seat,a.c);
+  if(seat<0||seat!==S.turn||S.players[seat].bot)return;
+  if(a.a==='roll')roll();
+  if(a.a==='move')move(a.k);
+}
+function renderPick(me){
+  const mine=me>=0?S.players[me]:null,left=Math.max(0,Math.ceil((S.pickEnd-Date.now())/1000));
+  let el=$('pickOv');if(!el){el=document.createElement('div');el.id='pickOv';el.className="pick";$("board").parentNode.append(el)}
+  el.innerHTML=`<div class="pickBox"><h2>Pick your color</h2><p class="muted" style="margin:0">${mine&&mine.seat>=0?'You can still switch. ':''}Bots get the colors left over. Starting in ${left}s.</p><div class="pickGrid">${SEATC.map((c,i)=>{const who=S.players.find(p=>p.seat===i),isMe=!!who&&who===mine,dis=!mine||mine.bot||(who&&!isMe);return `<button class="pc${isMe?' mine':''}" data-c="${i}" style="--c:${c}" ${dis?'disabled':''}><div class="pv">${PAWN(c)}</div>${CNAME[i]}<small>${who?esc(who.name)+(isMe?' (you)':''):'free'}</small></button>`}).join('')}</div></div>`;
+  el.querySelectorAll('[data-c]:not(:disabled)').forEach(b=>b.onclick=()=>Net.act({a:'pick',c:+b.dataset.c}));
+  $('tokens').innerHTML='';
+  $('plist').innerHTML=S.players.map(p=>`<div class="p"><div class="dot" style="background:${p.color}"></div><span>${esc(p.name)}${p.bot?' 🤖':''}</span><small>${p.seat>=0?CNAME[p.seat]:p.bot?'auto':'picking…'}</small></div>`).join('');
+  $('rollBtn').disabled=true;$('rollBtn').textContent='Picking colors…';$('msg').textContent=S.msg;
+  Net.sync();
+}
+// Sounds: compare a summary of the state with the last render and play what changed.
+function sfx(){if(!S)return;const me=Net.mySeat(),flat=(S.tok||[]).flat();
+  SFX.diff('ludo',{roll:S.rollN,tok:flat.join(),home:flat.filter(x=>x===56).length,base:flat.filter(x=>x<0).length,seats:S.players.map(p=>p.seat).join(),turn:S.turn,phase:S.phase},(a,b)=>{
+    if(b.roll!==a.roll)SFX.play('dice');
+    if(b.seats!==a.seats&&b.phase==='pick')SFX.play('pop');
+    if(a.tok&&b.tok!==a.tok){if(b.base>a.base)SFX.play('thud');else if(b.home>a.home)SFX.play('correct');else SFX.play('place')}
+    if(b.turn!==a.turn&&b.turn===me&&b.phase==='roll')SFX.play('turn');
+    if(b.phase==='over'&&a.phase!=='over')SFX.play(S.winner===me?'win':'lose')})}
+function render(){sfx();
+  if(S.phase==='pick')return renderPick(Net.mySeat());
+  $('pickOv')?.remove();
+  const me=Net.mySeat(),cur=S.players[S.turn],myTurn=S.turn===me&&!cur.bot,m=S.phase==='move'&&myTurn?movable(S.turn):[],groups={};let html='';
+  S.tok.forEach((ts,pi)=>ts.forEach((p,k)=>{const[r,c]=pos(S.players[pi].seat,p,k),key=r+','+c;(groups[key]=groups[key]||[]).push({pi,k,r,c})}));
+  Object.values(groups).forEach(g=>g.forEach((t,i)=>{const off=g.length>1?(i-(g.length-1)/2)*.28:0,can=t.pi===S.turn&&m.includes(t.k);html+=`<button class="tok${can?' can':''}" data-k="${t.k}" ${can?'':'disabled'} aria-label="${esc(S.players[t.pi].name)} token ${t.k+1}" style="left:${(t.c+off)/15*100}%;top:${(t.r+off*.5)/15*100}%"><span class="pawn">${PAWN(S.players[t.pi].color)}</span></button>`}));
+  $('tokens').innerHTML=html;$('tokens').querySelectorAll('.tok.can').forEach(b=>b.onclick=()=>Net.act({a:'move',k:+b.dataset.k}));
+  $('plist').innerHTML=S.players.map((p,i)=>`<div class="p${i===S.turn?' active':''}"><div class="dot" style="background:${p.color}"></div><span>${esc(p.name)}${p.bot?' 🤖':''}${i===me?' (you)':''}</span><small>${S.tok[i].filter(q=>q===56).length}/4 home</small></div>`).join('');
+  if(S.rollN!==lastRoll){const first=lastRoll===0&&S.rollN>1;lastRoll=S.rollN;if(S.dice)first?die3.set([S.dice]):die3.roll([S.dice])}$('die').style.setProperty('--ring',cur.color)
+  $('rollBtn').disabled=!(S.phase==='roll'&&myTurn);$('rollBtn').textContent=myTurn&&S.phase==='roll'?'Roll':me<0?'Watching':myTurn?'Your move':'Waiting…';$('msg').textContent=S.msg;
+  if(S.phase==='over'&&!shownOver){shownOver=true;const w=S.players[S.winner];modal(`<h2>${esc(w.name)} wins!</h2><p>All four tokens made it home.</p>${Net.isHost?'<button class="primary wide" id="again">Play again</button>':'<p class="muted">Waiting for the host…</p>'}<a class="ghost wide" href="/">Back to menu</a>`);const ag=$('again');if(ag)ag.onclick=()=>{closeModal();Net.act({a:'again'})}}
+  if(S.phase!=='over'&&shownOver){shownOver=false;closeModal()}
+  Net.sync();
+}
+$('rollBtn').onclick=()=>Net.act({a:'roll'});buildBoard();
+const die3=Dice3D.create(1,{size:72});$('die').textContent='';$('die').append(die3.el);
+Net.init({game:'ludo',title:'Ludo',min:2,max:4,bots:true,colors:SEATC,
+  onStart:players=>start(players),onAction,getState:()=>S,
+  onState:s=>{S=s;render()},
+  onResume:s=>{S=s;busy=false;if(S.phase==='pick')render();else if(S.phase==='over')render();else if(S.phase==='move'&&S.players[S.turn].bot){render();move(botPick(movable(S.turn)))}else if(S.phase==='move')render();else begin()}});
+</script></body></html>

@@ -1,0 +1,299 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minigolf</title><link rel="stylesheet" href="common.css"><style>
+.stage{position:relative;border-radius:16px;overflow:hidden;box-shadow:0 12px 40px #0008;background:#9fd8ff}
+#cv{display:block;width:100%;height:min(68vh,calc(100vw*9/16));touch-action:none}
+#cv.mine{cursor:grab}#cv.mine:active{cursor:grabbing}
+.hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px;pointer-events:none}
+.pill{background:#10202fcc;color:#fff;border-radius:12px;padding:8px 12px;font-weight:800;backdrop-filter:blur(4px);box-shadow:0 4px 14px #0004}
+.pill small{display:block;color:#bfe6ff;font-weight:700;font-size:.75rem}
+.turn{position:absolute;left:50%;top:12px;transform:translateX(-50%);text-align:center}
+.turn.mine{background:#f8bd59;color:#1a1426}.turn.mine small{color:#4a3a10}
+.power{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(60%,320px);height:14px;border-radius:8px;background:#10202fcc;overflow:hidden;box-shadow:0 0 0 2px #fff8}
+.power i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5fd39a,#f8bd59,#ff6b6b)}
+.cam{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+.cam button{width:44px;height:44px;border-radius:12px;border:0;background:#10202fcc;color:#fff;font-size:1.2rem;font-weight:900;box-shadow:0 4px 14px #0004}
+.cam button.on{background:#f8bd59;color:#1a1426}
+.toast3d{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font:900 clamp(1.6rem,5vw,3rem) Inter,system-ui,sans-serif;color:#fff;text-shadow:0 4px 0 #0005,0 0 30px #0008;pointer-events:none;opacity:0;transition:opacity .3s,transform .3s;white-space:nowrap}
+.toast3d.show{opacity:1;transform:translate(-50%,-60%)}
+.hint{position:absolute;left:12px;bottom:14px;color:#10202f;font-weight:800;font-size:.8rem;background:#ffffffb0;border-radius:8px;padding:5px 9px;pointer-events:none}
+.sc{overflow-x:auto;margin-top:16px}
+.pups{position:absolute;left:12px;top:72px;display:flex;flex-direction:column;gap:6px;width:min(180px,34%)}
+.pups .ttl{color:#fff;font-weight:900;font-size:.72rem;letter-spacing:.08em;text-shadow:0 1px 3px #000}
+.slot{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 8px;border-radius:12px;border:2px solid #ffffff55;background:#10202fcc;color:#fff;font-weight:800;font-size:.8rem;text-align:left;backdrop-filter:blur(4px)}
+.slot i{font-style:normal;font-size:1.35rem;line-height:1;width:26px;text-align:center}
+.slot small{display:block;color:#bfe6ff;font-weight:700;font-size:.66rem}
+.slot.empty{border-style:dashed;color:#ffffff88;justify-content:center;background:#10202f88}
+.slot.bad{border-color:#ff8a8a}.slot.good{border-color:#7ff0b0}
+button.slot{cursor:pointer}button.slot:not(:disabled):hover{transform:translateX(3px);border-color:#ffd23f}button.slot:disabled{opacity:.75;cursor:default}
+.fxbar{position:absolute;left:50%;top:70px;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;pointer-events:none}
+.fxbar span{background:#10202fdd;color:#fff;border-radius:999px;padding:4px 10px;font-weight:800;font-size:.78rem}
+.fxbar span.bad{background:#b3261edd}.fxbar span.good{background:#1f8a4cdd}
+.inv{white-space:nowrap;letter-spacing:.1em}
+@media (max-width:640px){.pups{top:auto;bottom:70px;flex-direction:row;flex-wrap:wrap;width:auto;right:60px}.slot{min-height:36px;padding:4px 6px}.slot span{display:none}.pups .ttl{display:none}}
+.under{color:var(--good)}.over{color:var(--bad)}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:#10202f;font-weight:800}
+</style></head><body>
+<header class="top"><div class="brand"><i>⛳</i> Minigolf</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
+<main class="wrap">
+<div class="stage" id="stage"><canvas id="cv" aria-label="3D minigolf course. On your turn, drag back anywhere and release to putt."></canvas>
+  <div class="hud"><div class="pill" id="holeLbl"></div><div class="pill" id="strokeLbl"></div></div>
+  <div class="pill turn" id="turnbar"></div>
+  <div class="power" id="power" hidden><i id="pw"></i></div>
+  <div class="hint" id="hint">Drag back and release to putt</div>
+  <div class="cam"><button id="camL" title="Turn camera left" aria-label="Turn camera left">⟲</button><button id="camR" title="Turn camera right" aria-label="Turn camera right">⟳</button><button id="camO" title="Overview" aria-label="Overview camera">🗺</button></div>
+  <div class="toast3d" id="toast3d"></div>
+  <div class="pups" id="pups"></div><div class="fxbar" id="fxbar"></div>
+</div>
+<div class="msg" id="msg"></div>
+<div class="panel sc"><table class="scores" id="card"></table></div></main>
+<script src="vendor/three.min.js"></script><script src="common.js"></script><script src="net.js"></script><script>
+// ---------- Course data (2D top-down units: x 0..900, z 0..520) ----------
+const HOLES=[
+ {name:'Warm-up',par:2,start:[120,260],cup:[780,260],walls:[[440,0,30,150],[440,370,30,150]],hills:[{x:290,z:260,r:70,h:14}]},
+ {name:'Dogleg',par:3,start:[120,430],cup:[790,100],walls:[[0,250,620,30]],hills:[{x:770,z:330,r:90,h:22}]},
+ {name:'Sand Trap',par:3,start:[100,260],cup:[800,260],walls:[[300,0,30,120],[300,400,30,120],[600,0,30,120],[600,400,30,120]],sand:[[330,140,240,240]]},
+ {name:'Lake',par:3,start:[110,420],cup:[790,110],water:[[260,200,380,320]],hills:[{x:790,z:110,r:120,h:-12}]},
+ {name:'Zigzag',par:4,start:[110,440],cup:[815,440],walls:[[240,0,30,370],[480,150,30,370],[700,0,30,370]],hills:[{x:365,z:110,r:70,h:18},{x:600,z:430,r:60,h:16}]},
+ {name:'The Bridge',par:3,start:[110,260],cup:[800,260],walls:[[250,178,400,14],[250,328,400,14]],water:[[250,0,400,178],[250,342,400,178]],ramps:[{x:250,z:192,w:400,d:136,h:55}]},
+];
+HOLES.forEach(h=>{h.walls=h.walls||[];h.sand=h.sand||[];h.water=h.water||[];h.hills=h.hills||[];h.ramps=h.ramps||[]});
+const W=900,H=520,R=7,CUP=12,MAXS=10,SLOPE=.24;
+function heightAt(hole,x,z){let h=0;for(const k of hole.hills){const d2=((x-k.x)**2+(z-k.z)**2)/(k.r*k.r);if(d2<9)h+=k.h*Math.exp(-d2*2)}
+  for(const r of hole.ramps)if(x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)h+=r.h*Math.sin(Math.PI*(x-r.x)/r.w);return h}
+const inRect=(x,y,[rx,ry,rw,rh])=>x>=rx&&x<=rx+rw&&y>=ry&&y<=ry+rh;
+let G=null,shownOver=false;
+const myTurn=()=>G&&!G.done&&!G.moving&&!G.ball.sunk&&G.pi===Net.mySeat();
+// ---------- Host game logic ----------
+function start(players){G={players:players.map(p=>({name:p.name,uid:p.uid,color:p.color})),hole:0,pi:0,scores:players.map(()=>HOLES.map(()=>null)),done:false,moving:false,msg:'',event:null,eventN:0,
+  inv:players.map(()=>[]),pending:players.map(()=>({})),fx:{},pups:[],pupN:0};shownOver=false;startPlayer()}
+function startPlayer(){const h=HOLES[G.hole];G.ball={x:h.start[0],y:h.start[1],vx:0,vy:0,last:[...h.start],strokes:0,sunk:false};G.moving=false;
+  // Sabotage aimed at this player lands now; help power-ups only last for the turn they are used.
+  G.fx=G.pending[G.pi]||{};G.pending[G.pi]={};spawnPups();
+  const hit=Object.keys(G.fx).map(k=>PUPS[k].ic+' '+PUPS[k].n).join(', ');
+  G.msg=G.players[G.pi].name+' is up.'+(hit?' Sabotaged with '+hit+'!':'');render()}
+// ---------- Power-ups ----------
+// Mystery boxes on the course. Roll over one to grab a random power-up; you can hold 4 and they carry over between holes.
+const PUPS={
+  guide:{ic:'🎯',n:'Guide Line',d:'Shows where your putt will roll while you aim.',help:true},
+  big:{ic:'🕳️',n:'Big Cup',d:'Your cup is twice as big for the rest of this turn.',help:true},
+  magnet:{ic:'🧲',n:'Magnet Cup',d:'The cup pulls your ball in from much farther away.',help:true},
+  mull:{ic:'↩️',n:'Mulligan',d:'Undo your last shot and get the stroke back.',help:true},
+  wind:{ic:'🌪️',n:'Wind',d:'A gust pushes a rival\'s ball sideways on their next turn.'},
+  ice:{ic:'🧊',n:'Ice',d:'A rival\'s next turn is on ice: the ball barely slows down.'},
+  tiny:{ic:'🤏',n:'Tiny Cup',d:'A rival\'s cup shrinks on their next turn.'},
+  fog:{ic:'🌫️',n:'Fog',d:'A rival can\'t see their aim arrow or power on their next turn.'},
+};
+const PKEYS=Object.keys(PUPS),MAXP=4;
+const cupR=fx=>CUP*(fx.big?2:1)*(fx.tiny?.55:1);
+function spawnPups(){const h=HOLES[G.hole],out=[];let guard=0;
+  while(out.length<3&&guard++<500){const x=60+Math.random()*(W-120),y=40+Math.random()*(H-80);
+    const bad=h.walls.some(q=>inRect(x,y,[q[0]-18,q[1]-18,q[2]+36,q[3]+36]))||h.water.some(q=>inRect(x,y,[q[0]-12,q[1]-12,q[2]+24,q[3]+24]))||Math.hypot(x-h.cup[0],y-h.cup[1])<70||Math.hypot(x-h.start[0],y-h.start[1])<60||out.some(p=>Math.hypot(p.x-x,p.y-y)<90);
+    if(!bad)out.push({x,y,id:++G.pupN})}
+  G.pups=out}
+function grabCheck(ball){if(!G.pups||!G.pups.length)return;for(const p of G.pups)if(Math.hypot(ball.x-p.x,ball.y-p.y)<17){
+  G.pups=G.pups.filter(q=>q!==p);const inv=G.inv[G.pi],who=G.players[G.pi].name;
+  if(inv.length>=MAXP){event('🎒 Bag full!');G.msg=who+'\'s bag is full (4 max).';return}
+  const k=PKEYS[Math.random()*PKEYS.length|0];inv.push(k);event(PUPS[k].ic+' '+PUPS[k].n+'!');G.msg=who+' grabbed '+PUPS[k].ic+' '+PUPS[k].n+'.';return}}
+function usePup(seat,slot,target){
+  if(seat!==G.pi||G.moving||G.done||G.ball.sunk)return;const inv=G.inv[seat],k=inv[slot];if(!k)return;const P=PUPS[k],who=G.players[seat].name;
+  if(P.help){if(k==='mull'){const b=G.ball;if(!b.strokes||!b.last)return;[b.x,b.y]=b.last;b.last=null;b.strokes--;b.vx=b.vy=0}else{if(G.fx[k])return;G.fx[k]=true}}
+  else{if(!(target>=0&&target<G.players.length&&target!==seat))return;
+    G.pending[target][k]=k==='wind'?(()=>{const a=Math.random()*Math.PI*2;return{ax:Math.cos(a)*.03,ay:Math.sin(a)*.03,from:who}})():who}
+  inv.splice(slot,1);G.msg=who+' used '+P.ic+' '+P.n+(P.help?'':' on '+G.players[target].name)+'.';event(P.ic+' '+P.n+'!');render()}
+function shoot(dx,dy){const len=Math.hypot(dx,dy);if(!(len>=8))return;const b=G.ball,p=Math.min(len,170)/170*17;b.vx=dx/len*p;b.vy=dy/len*p;b.last=[b.x,b.y];G.fx.guide=false;b.strokes++;G.moving=true;G.msg='';render()}
+function collideRect(ball,r){const cx=Math.max(r[0],Math.min(ball.x,r[0]+r[2])),cy=Math.max(r[1],Math.min(ball.y,r[1]+r[3]));let dx=ball.x-cx,dy=ball.y-cy,d=Math.hypot(dx,dy);if(d>=R)return;
+  if(d===0){const o=[[ball.x-r[0],-1,0],[r[0]+r[2]-ball.x,1,0],[ball.y-r[1],0,-1],[r[1]+r[3]-ball.y,0,1]].sort((a,b)=>a[0]-b[0])[0];dx=o[1];dy=o[2];d=1;ball.x+=dx*(o[0]+R);ball.y+=dy*(o[0]+R)}else{ball.x=cx+dx/d*R;ball.y=cy+dy/d*R}
+  const nx=dx/d,ny=dy/d,vn=ball.vx*nx+ball.vy*ny;if(vn<0){ball.vx-=1.8*vn*nx;ball.vy-=1.8*vn*ny}}
+function event(t){G.event=t;G.eventN++}
+function physStep(h,ball,fx,onSub){const sp=Math.hypot(ball.vx,ball.vy),n=Math.ceil(sp/3)+1,cr=cupR(fx);
+  for(let i=0;i<n;i++){
+    // Gravity pulls the ball down slopes.
+    const gx=(heightAt(h,ball.x+1,ball.y)-heightAt(h,ball.x-1,ball.y))/2,gz=(heightAt(h,ball.x,ball.y+1)-heightAt(h,ball.x,ball.y-1))/2;
+    ball.vx-=SLOPE*gx/n;ball.vy-=SLOPE*gz/n;
+    if(fx.wind){const k=Math.min(1,Math.hypot(ball.vx,ball.vy)/4);ball.vx+=fx.wind.ax*k/n;ball.vy+=fx.wind.ay*k/n}
+    ball.x+=ball.vx/n;ball.y+=ball.vy/n;
+    if(ball.x<R){ball.x=R;ball.vx=Math.abs(ball.vx)*.8}if(ball.x>W-R){ball.x=W-R;ball.vx=-Math.abs(ball.vx)*.8}
+    if(ball.y<R){ball.y=R;ball.vy=Math.abs(ball.vy)*.8}if(ball.y>H-R){ball.y=H-R;ball.vy=-Math.abs(ball.vy)*.8}
+    h.walls.forEach(r=>collideRect(ball,r));
+    if(onSub)onSub(ball);
+    const dc=Math.hypot(ball.x-h.cup[0],ball.y-h.cup[1]),s=Math.hypot(ball.vx,ball.vy);
+    if(dc<cr&&s<(fx.big?11:9))return 'sunk';
+    if(dc<cr+(fx.magnet?70:4)&&s<(fx.magnet?16:12)){const k=fx.magnet?.035:.02;ball.vx+=(h.cup[0]-ball.x)*k;ball.vy+=(h.cup[1]-ball.y)*k}
+    if(h.water.some(r=>inRect(ball.x,ball.y,r)))return 'water'}
+  const f=h.sand.some(r=>inRect(ball.x,ball.y,r))?.95:fx.ice?.995:.986;ball.vx*=f;ball.vy*=f;
+  const slope=Math.hypot(heightAt(h,ball.x+1,ball.y)-heightAt(h,ball.x-1,ball.y),heightAt(h,ball.x,ball.y+1)-heightAt(h,ball.x,ball.y-1))/2;
+  if(Math.hypot(ball.vx,ball.vy)<.07&&slope<.03)return 'stopped';
+  return 'moving';
+}
+function step(){
+  const h=HOLES[G.hole],ball=G.ball,res=physStep(h,ball,G.fx||{},grabCheck);
+  if(res==='sunk'){ball.sunk=true;ball.vx=ball.vy=0;G.moving=false;return holed()}
+  if(res==='water'){ball.strokes++;[ball.x,ball.y]=ball.last||HOLES[G.hole].start;ball.vx=ball.vy=0;G.moving=false;G.msg='Splash! +1 penalty stroke.';event('💦 Splash!');return afterShot()}
+  if(res==='stopped'){ball.vx=ball.vy=0;G.moving=false;afterShot()}
+  Net.sync();
+}
+// Preview for the Guide Line: same physics, run ahead on a copy of the ball.
+function simPath(ax,az,power){const h=HOLES[G.hole],fx=G.fx||{},p=Math.min(8+power*162,170)/170*17,b={x:G.ball.x,y:G.ball.y,vx:ax*p,vy:az*p},pts=[];
+  for(let i=0;i<1400;i++){const res=physStep(h,b,fx);if(i%4===0||res!=='moving')pts.push(new THREE.Vector3(b.x-W/2,heightAt(h,b.x,b.y)+2.5,b.y-H/2));if(res!=='moving')break}return pts}
+function afterShot(){if(G.ball.strokes>=MAXS){G.msg='Stroke limit reached. Picking up with '+MAXS+'.';G.scores[G.pi][G.hole]=MAXS;render();return setTimeout(nextPlayer,1400)}if(!G.msg)G.msg=G.players[G.pi].name+', shot '+(G.ball.strokes+1)+'.';render()}
+function holed(){const s=G.ball.strokes,d=s-HOLES[G.hole].par;G.scores[G.pi][G.hole]=s;
+  const names={'-3':'Albatross!','-2':'Eagle!','-1':'Birdie!','0':'Par','1':'Bogey','2':'Double bogey'};const title=s===1?'⛳ Hole in one!':(names[d]||'+'+d);
+  G.msg=G.players[G.pi].name+' sinks it in '+s+'. '+title;event(title);render();setTimeout(nextPlayer,1800)}
+function nextPlayer(){G.pi++;if(G.pi<G.players.length)return startPlayer();G.pi=0;G.hole++;
+  if(G.hole<HOLES.length)return startPlayer();G.hole=HOLES.length-1;G.done=true;render()}
+function onAction(seat,a){
+  if(!G)return;
+  if(a.a==='again'&&G.done&&Net.isHost)return start(G.players);
+  if(a.a==='shoot'&&seat===G.pi&&!G.moving&&!G.ball.sunk&&!G.done)shoot(+a.dx,+a.dy);
+  if(a.a==='use')usePup(seat,+a.slot,+a.target);
+}
+// Host physics runs on a timer (not animation frames) so it keeps going when the host tab is in the background.
+let simLast=performance.now();
+setInterval(()=>{const now=performance.now();if(!(G&&G.moving&&Net.isHost)){simLast=now;return}let n=Math.min(240,Math.floor((now-simLast)/16.7));simLast+=n*16.7;while(n-->0&&G.moving)step()},16);
+
+// ---------- 3D scene (everyone) ----------
+const cv=$('cv');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+
+const scene=new THREE.Scene();scene.background=new THREE.Color('#9fd8ff');scene.fog=new THREE.Fog('#9fd8ff',1100,2600);
+const camera=new THREE.PerspectiveCamera(48,16/9,1,6000);
+scene.add(new THREE.HemisphereLight('#ffffff','#3a7bd5',.75));
+const sun=new THREE.DirectionalLight('#ffffff',.85);sun.position.set(-300,700,400);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-560,right:560,top:400,bottom:-400,near:10,far:2000});sun.shadow.bias=-.0008;scene.add(sun);
+// Blue play-area floor around the course
+const floorTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#1c9bf0';x.fillRect(0,0,128,128);x.fillStyle='#2aa8fb';x.fillRect(0,0,64,64);x.fillRect(64,64,64,64);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(30,30);return t})();
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),new THREE.MeshStandardMaterial({map:floorTex,roughness:.8}));floor.rotation.x=-Math.PI/2;floor.position.y=-30;floor.receiveShadow=true;scene.add(floor);
+// Ball with dimples
+const dimples=(()=>{const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,256,128);for(let i=0;i<500;i++){x.fillStyle='rgba(0,0,0,.35)';x.beginPath();x.arc(Math.random()*256,Math.random()*128,2.2,0,7);x.fill()}return new THREE.CanvasTexture(c)})();
+const ballMesh=new THREE.Mesh(new THREE.SphereGeometry(R,32,24),new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.35,bumpMap:dimples,bumpScale:.6}));ballMesh.castShadow=true;scene.add(ballMesh);
+// Aim arrow
+const arrowShape=new THREE.Shape();arrowShape.moveTo(0,-.09);arrowShape.lineTo(.72,-.09);arrowShape.lineTo(.72,-.22);arrowShape.lineTo(1,0);arrowShape.lineTo(.72,.22);arrowShape.lineTo(.72,.09);arrowShape.lineTo(0,.09);arrowShape.closePath();
+const arrowGeo=new THREE.ShapeGeometry(arrowShape);arrowGeo.rotateX(-Math.PI/2);
+const arrow=new THREE.Mesh(arrowGeo,new THREE.MeshBasicMaterial({color:'#5fd39a',transparent:true,opacity:.9,depthTest:false}));arrow.renderOrder=5;arrow.visible=false;scene.add(arrow);
+let course=null,builtHole=-1,flag=null,cupMeshes=[];
+const boxTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,128,128);g.addColorStop(0,'#b86bff');g.addColorStop(1,'#5a2bd6');x.fillStyle=g;x.fillRect(0,0,128,128);x.strokeStyle='#ffd23f';x.lineWidth=10;x.strokeRect(5,5,118,118);x.fillStyle='#fff';x.font='900 84px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('?',64,70);return new THREE.CanvasTexture(c)})();
+const pupGroup=new THREE.Group();scene.add(pupGroup);let pupKey='';
+function syncPups(){const key=G.hole+':'+(G.pups||[]).map(p=>p.id).join(',');if(key===pupKey)return;pupKey=key;
+  while(pupGroup.children.length)pupGroup.remove(pupGroup.children[0]);const h=HOLES[G.hole];
+  (G.pups||[]).forEach(p=>{const m=new THREE.Mesh(new THREE.BoxGeometry(16,16,16),new THREE.MeshStandardMaterial({map:boxTex,roughness:.4,emissive:'#3a1a70',emissiveIntensity:.4}));m.castShadow=true;m.userData.base=heightAt(h,p.x,p.y)+20;m.position.set(p.x-W/2,m.userData.base,p.y-H/2);pupGroup.add(m)})}
+const guideLine=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({color:'#ffffff',size:5,transparent:true,opacity:.95,depthTest:false}));guideLine.renderOrder=6;guideLine.visible=false;scene.add(guideLine);let guideKey='';
+const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.6,...o});
+const WALL_H=26,WALL=mat('#ff8a1f'),CAP=mat('#ffd23f'),RAIL=mat('#ff7a12');
+function wallBox(x,z,w,d,y0=0){const g=new THREE.Group(),b=new THREE.Mesh(new THREE.BoxGeometry(w,WALL_H,d),WALL);b.position.set(x+w/2-W/2,y0+WALL_H/2,z+d/2-H/2);b.castShadow=b.receiveShadow=true;
+  const c=new THREE.Mesh(new THREE.BoxGeometry(w+2,5,d+2),CAP);c.position.set(b.position.x,y0+WALL_H+2,b.position.z);c.castShadow=true;g.add(b,c);return g}
+function stripes(){const c=document.createElement('canvas');c.width=64;c.height=64;const x=c.getContext('2d');x.fillStyle='#96dc2c';x.fillRect(0,0,64,64);x.fillStyle='#8bd024';x.fillRect(0,0,32,64);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(14,1);return t}
+function buildHole(idx){
+  if(course)scene.remove(course);course=new THREE.Group();const h=HOLES[idx];builtHole=idx;
+  // Fairway follows the height map (hills, dips and the bridge ramp).
+  const g=new THREE.PlaneGeometry(W,H,180,104);g.rotateX(-Math.PI/2);const p=g.attributes.position;
+  for(let i=0;i<p.count;i++)p.setY(i,heightAt(h,p.getX(i)+W/2,p.getZ(i)+H/2));g.computeVertexNormals();
+  const fair=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:stripes(),roughness:.85}));fair.receiveShadow=true;course.add(fair);
+  const base=new THREE.Mesh(new THREE.BoxGeometry(W+28,30,H+28),mat('#1672c7'));base.position.y=-15.2;base.receiveShadow=true;course.add(base);
+  // Border walls and obstacles
+  [[-14,-14,W+28,14],[-14,H,W+28,14],[-14,0,14,H],[W,0,14,H]].forEach(r=>course.add(wallBox(...r)));
+  // Walls alongside a ramp are drawn as the arch rails instead.
+  h.walls.forEach(r=>{if(!h.ramps.some(q=>r[0]>=q.x-1&&r[0]+r[2]<=q.x+q.w+1))course.add(wallBox(...r))});
+  h.sand.forEach(r=>{const s=new THREE.Mesh(new THREE.BoxGeometry(r[2],1.2,r[3]),mat('#f3d88c',{roughness:1}));s.position.set(r[0]+r[2]/2-W/2,.4,r[1]+r[3]/2-H/2);s.receiveShadow=true;course.add(s)});
+  h.water.forEach(r=>{const s=new THREE.Mesh(new THREE.BoxGeometry(r[2],1,r[3]),mat('#1e90ff',{roughness:.08,metalness:.3,transparent:true,opacity:.92}));s.position.set(r[0]+r[2]/2-W/2,.6,r[1]+r[3]/2-H/2);course.add(s)});
+  // Orange arch rails along each ramp, like a bridge
+  h.ramps.forEach(q=>[q.z-6,q.z+q.d].forEach(z=>{const sh=new THREE.Shape(),N=40;sh.moveTo(0,-2);for(let k=0;k<=N;k++){const t=k/N;sh.lineTo(t*q.w,q.h*Math.sin(Math.PI*t)+16)}for(let k=N;k>=0;k--){const t=k/N;sh.lineTo(t*q.w,Math.max(-2,q.h*Math.sin(Math.PI*t)-18))}
+    const geo=new THREE.ExtrudeGeometry(sh,{depth:6,bevelEnabled:true,bevelThickness:1.5,bevelSize:1.5,bevelSegments:2});const m=new THREE.Mesh(geo,RAIL);m.position.set(q.x-W/2,0,z-H/2);m.castShadow=true;course.add(m)}));
+  // Tee, cup and flag
+  const tee=new THREE.Mesh(new THREE.CylinderGeometry(14,14,1,32),mat('#ffffff',{transparent:true,opacity:.55}));tee.position.set(h.start[0]-W/2,heightAt(h,...h.start)+.6,h.start[1]-H/2);course.add(tee);
+  const cy=heightAt(h,...h.cup);
+  const hole=new THREE.Mesh(new THREE.CylinderGeometry(CUP,CUP,1,40),new THREE.MeshBasicMaterial({color:'#0b0b0b'}));cupMeshes=[hole];hole.position.set(h.cup[0]-W/2,cy+.35,h.cup[1]-H/2);course.add(hole);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(CUP,CUP+2.5,40),new THREE.MeshBasicMaterial({color:'#ffffff'}));ring.rotation.x=-Math.PI/2;ring.position.set(hole.position.x,cy+.9,hole.position.z);course.add(ring);cupMeshes.push(ring);
+  flag=new THREE.Group();const pole=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,70,12),mat('#f5f5f5'));pole.position.y=35;pole.castShadow=true;
+  const fg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,70,0),new THREE.Vector3(34,60,0),new THREE.Vector3(0,50,0)]);fg.computeVertexNormals();
+  const cloth=new THREE.Mesh(fg,new THREE.MeshStandardMaterial({color:'#ff3b3b',side:THREE.DoubleSide}));cloth.castShadow=true;flag.add(pole,cloth);flag.userData.cloth=cloth;flag.position.copy(hole.position);course.add(flag);
+  // Decorative stacked rings in the distance, like a theme park
+  [[-620,-420,'#ff9a1f'],[620,-380,'#ffd23f']].forEach(([x,z,c],k)=>{for(let j=0;j<4;j++){const t=new THREE.Mesh(new THREE.CylinderGeometry(90-j*14,96-j*14,22,40),mat(j%2?'#ffd23f':c));t.position.set(x,-19+j*22,z);t.castShadow=true;course.add(t)}});
+  scene.add(course);
+}
+// Camera
+let yawOff=0,overview=false;const camPos=new THREE.Vector3(0,600,700),camLook=new THREE.Vector3();
+const disp={x:0,y:0,h:0,init:false};
+function ballWorld(){return new THREE.Vector3(disp.x-W/2,disp.h+R,disp.y-H/2)}
+function updateCamera(){
+  const h=HOLES[G.hole];let target,look;
+  if(overview){target=new THREE.Vector3(0,720,560);look=new THREE.Vector3(0,0,20)}
+  else{const yaw=Math.atan2(h.cup[1]-disp.y,h.cup[0]-disp.x)+yawOff,dx=Math.cos(yaw),dz=Math.sin(yaw),b=ballWorld();
+    target=new THREE.Vector3(b.x-dx*210,b.y+135,b.z-dz*210);look=new THREE.Vector3(b.x+dx*90,b.y,b.z+dz*90)}
+  camPos.lerp(target,.07);camLook.lerp(look,.1);camera.position.copy(camPos);camera.lookAt(camLook);
+}
+function resize(){const w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==Math.round(w*renderer.getPixelRatio())||cv.height!==Math.round(h*renderer.getPixelRatio())){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}}
+// Aiming: drag back anywhere on the course, release to putt.
+let drag=null;
+function camBasis(){const d=new THREE.Vector3();camera.getWorldDirection(d);d.y=0;d.normalize();return{f:{x:d.x,z:d.z},r:{x:-d.z,z:d.x}}}
+function aimFromDrag(){const dx=drag.x-drag.sx,dy=drag.y-drag.sy,{f,r}=camBasis();let sx=-dx*r.x+dy*f.x,sz=-dx*r.z+dy*f.z;const l=Math.hypot(sx,sz);if(l<1)return null;const power=Math.min(1,Math.hypot(dx,dy)/(cv.clientHeight*.38));return{x:sx/l,z:sz/l,power}}
+cv.addEventListener('pointerdown',e=>{if(!myTurn())return;cv.setPointerCapture(e.pointerId);drag={sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY}});
+cv.addEventListener('pointermove',e=>{if(drag){drag.x=e.clientX;drag.y=e.clientY}});
+cv.addEventListener('pointerup',()=>{if(!drag)return;const a=aimFromDrag();drag=null;$('power').hidden=true;if(a&&a.power>.05&&myTurn()){const len=8+a.power*162;Net.act({a:'shoot',dx:a.x*len,dy:a.z*len})}});
+cv.addEventListener('pointercancel',()=>{drag=null;$('power').hidden=true});
+$('camL').onclick=()=>{yawOff-=Math.PI/6;overview=false;$('camO').classList.remove('on')};
+$('camR').onclick=()=>{yawOff+=Math.PI/6;overview=false;$('camO').classList.remove('on')};
+$('camO').onclick=()=>{overview=!overview;$('camO').classList.toggle('on',overview)};
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')$('camL').click();if(e.key==='ArrowRight')$('camR').click()});
+let lastEvent=0,toastT=null;
+// Sounds come from watching the ball: a new stroke is a putt, a sharp turn while rolling is a wall bounce.
+let gsnap=null;
+function golfSfx(){if(!G||!G.ball)return;const me=Net.mySeat(),b=G.ball,s={st:b.strokes,sunk:b.sunk,vx:b.vx||0,vy:b.vy||0,ev:G.eventN,pi:G.pi,hole:G.hole,done:G.done},p=gsnap;gsnap=s;if(!p)return;
+  if(s.hole===p.hole&&s.pi===p.pi&&s.st>p.st)SFX.play('putt');
+  const sp=Math.hypot(s.vx,s.vy),ps=Math.hypot(p.vx,p.vy);if(G.moving&&sp>1&&ps>1&&(s.vx*p.vx+s.vy*p.vy)/(sp*ps)<.6)SFX.play('bounce',{gap:90});
+  if(s.sunk&&!p.sunk)SFX.play('cup');
+  if(s.ev!==p.ev&&G.event){const e=G.event;SFX.play(/Hole in one|Albatross|Eagle/.test(e)?'jackpot':/Splash/.test(e)?'pocket':/Bag full/.test(e)?'error':/Birdie|Par|bogey|^\+/.test(e)?'':'pop')}
+  if((s.pi!==p.pi||s.hole!==p.hole)&&s.pi===me&&!s.done)SFX.play('turn');
+  if(s.done&&!p.done){const t=G.players.map((q,i)=>G.scores[i].reduce((a,x)=>a+(x||0),0));SFX.play(me>=0&&t[me]===Math.min(...t)?'win':'lose')}}
+function frame(){
+  requestAnimationFrame(frame);resize();if(!G)return renderer.render(scene,camera);
+  golfSfx();if(builtHole!==G.hole){buildHole(G.hole);disp.init=false;yawOff=0}
+  const h=HOLES[G.hole],b=G.ball;
+  // Smoothly follow the host's ball position (everyone but the host receives ~25 updates a second).
+  if(!disp.init||Net.isHost){disp.x=b.x;disp.y=b.y;disp.init=true}else{disp.x+=(b.x-disp.x)*.35;disp.y+=(b.y-disp.y)*.35}
+  const ox=ballMesh.position.x,oz=ballMesh.position.z;disp.h=heightAt(h,disp.x,disp.y);const bw=ballWorld();ballMesh.position.copy(bw);ballMesh.visible=!b.sunk;
+  const mx=bw.x-ox,mz=bw.z-oz,md=Math.hypot(mx,mz);if(md>.01&&md<60)ballMesh.rotateOnWorldAxis(new THREE.Vector3(mz,0,-mx).normalize(),md/R);
+  if(flag){flag.userData.cloth.material.color.set(G.players[G.pi].color);flag.rotation.y=Math.sin(performance.now()/600)*.15}
+  // Power-up boxes spin and bob; the cup grows or shrinks with Big Cup / Tiny Cup.
+  syncPups();const tt=performance.now()/1000;pupGroup.children.forEach((m,i)=>{m.rotation.y=tt*1.6+i;m.rotation.x=Math.sin(tt+i)*.3;m.position.y=m.userData.base+Math.sin(tt*2.4+i)*4});
+  const fx=G.fx||{},ck=cupR(fx)/CUP;if(cupMeshes[0]){cupMeshes[0].scale.set(ck,1,ck);cupMeshes[1].scale.set(ck,ck,1)}
+  // Aim arrow and power meter while dragging (hidden in Fog)
+  const a=drag&&myTurn()?aimFromDrag():null,fog=!!fx.fog&&myTurn();arrow.visible=!!a&&!fog;$('power').hidden=!a||fog;
+  if(a&&fx.guide){const gk=a.x.toFixed(3)+a.z.toFixed(3)+a.power.toFixed(3);if(gk!==guideKey){guideKey=gk;guideLine.geometry.dispose();guideLine.geometry=new THREE.BufferGeometry().setFromPoints(simPath(a.x,a.z,a.power))}guideLine.visible=true}else guideLine.visible=false;
+  if(a){const L=40+a.power*170;arrow.scale.set(L,1,L*.5);arrow.position.set(bw.x,bw.y-R+1.5,bw.z);arrow.rotation.y=-Math.atan2(a.z,a.x);arrow.material.color.setHSL((1-a.power)*.33,.8,.5);$('pw').style.width=a.power*100+'%'}
+  if(G.eventN!==lastEvent){lastEvent=G.eventN;if(G.event){const t=$('toast3d');t.textContent=G.event;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),1500)}}
+  updateCamera();renderer.render(scene,camera);
+}
+requestAnimationFrame(frame);
+// Your power-up bag (4 slots) on the side of the course, plus what is affecting the current player.
+function renderPups(me){
+  if(!G.inv)return;const inv=me>=0?G.inv[me]:[],can=myTurn(),others=G.players.map((q,i)=>i).filter(i=>i!==me);
+  $('pups').innerHTML=me<0?'':'<div class="ttl">YOUR POWER-UPS '+inv.length+'/'+MAXP+'</div>'+Array.from({length:MAXP},(_,s)=>{const k=inv[s];if(!k)return '<div class="slot empty">empty</div>';const P=PUPS[k],dis=!can||(!P.help&&!others.length)||(k==='mull'&&!(G.ball.strokes&&G.ball.last))||(P.help&&k!=='mull'&&G.fx[k]);
+    return `<button class="slot ${P.help?'good':'bad'}" data-s="${s}" title="${esc(P.d)}" ${dis?'disabled':''}><i>${P.ic}</i><span>${P.n}<small>${P.help?'helps you':'sabotage'}</small></span></button>`}).join('');
+  $('pups').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const s=+b.dataset.s,P=PUPS[inv[s]];
+    if(P.help)return Net.act({a:'use',slot:s});
+    if(others.length===1)return Net.act({a:'use',slot:s,target:others[0]});
+    const m=modal(`<h2>${P.ic} ${P.n}</h2><p>${esc(P.d)} Who gets it?</p><div class="row" style="flex-wrap:wrap">${others.map(i=>`<button class="secondary" data-t="${i}" style="border-left:6px solid ${G.players[i].color}">${esc(G.players[i].name)}</button>`).join('')}</div><button class="ghost wide" id="tCancel">Cancel</button>`);
+    m.querySelectorAll('[data-t]').forEach(t=>t.onclick=()=>{closeModal();Net.act({a:'use',slot:s,target:+t.dataset.t})});$('tCancel').onclick=closeModal});
+  const fx=G.fx||{};$('fxbar').innerHTML=G.done?'':Object.keys(fx).filter(k=>fx[k]&&PUPS[k]).map(k=>{const P=PUPS[k],from=P.help?'':' from '+esc(typeof fx[k]==='string'?fx[k]:fx[k].from||'');return `<span class="${P.help?'good':'bad'}">${P.ic} ${P.n}${from}</span>`}).join('');
+}
+function render(){
+  const h=HOLES[G.hole],p=G.players[G.pi],me=Net.mySeat(),mine=G.pi===me&&!G.done;
+  $('holeLbl').innerHTML=`Hole ${G.hole+1}/${HOLES.length} · Par ${h.par}<small>${esc(h.name)}</small>`;
+  $('strokeLbl').innerHTML=`${esc(p.name)}<small>Strokes: ${G.ball.strokes}</small>`;
+  const tb=$('turnbar');tb.innerHTML=G.done?'Round complete':mine?(G.moving?'Rolling…':'Your shot!<small>Drag back and release</small>'):`${esc(p.name)} is putting`;tb.classList.toggle('mine',mine&&!G.moving);
+  cv.classList.toggle('mine',myTurn());$('hint').hidden=!myTurn();
+  renderPups(me);
+  $('msg').textContent=G.msg;
+  const par=HOLES.reduce((a,x)=>a+x.par,0);
+  $('card').innerHTML='<tr><th>Player</th>'+HOLES.map((_,i)=>`<th>${i+1}</th>`).join('')+'<th>Total</th><th>Items</th></tr><tr class="muted"><td>Par</td>'+HOLES.map(x=>`<td>${x.par}</td>`).join('')+`<td>${par}</td><td></td></tr>`+
+    G.players.map((q,i)=>{let t=0,pp=0;const cells=G.scores[i].map((s,k)=>{if(s!==null){t+=s;pp+=HOLES[k].par}return `<td class="${s===null?'':s<HOLES[k].par?'under':s>HOLES[k].par?'over':''}">${s??''}</td>`}).join('');return `<tr class="${i===G.pi&&!G.done?'active':''}"><td style="color:${q.color};font-weight:800">${esc(q.name)}${i===me?' (you)':''}</td>${cells}<td><b>${t}</b>${pp?` <small class="muted">(${t-pp>0?'+':''}${t-pp})</small>`:''}</td><td class="inv" title="${(G.inv&&G.inv[i]||[]).map(k=>PUPS[k].n).join(', ')}">${(G.inv&&G.inv[i]||[]).map(k=>PUPS[k].ic).join('')||'<span class="muted">–</span>'}</td></tr>`}).join('');
+  if(G.done&&!shownOver){shownOver=true;const tot=G.players.map((q,i)=>({q,t:G.scores[i].reduce((a,b)=>a+b,0)})).sort((a,b)=>a.t-b.t);
+    modal(`<h2>${esc(tot[0].q.name)} wins!</h2><p>Course par is ${par}.</p><table class="scores">${tot.map((x,i)=>`<tr><td>${i+1}. ${esc(x.q.name)}</td><td>${x.t} (${x.t-par>0?'+':''}${x.t-par})</td></tr>`).join('')}</table>${Net.isHost?'<button class="primary wide" id="again">Play again</button>':'<p class="muted">Waiting for the host…</p>'}<a class="ghost wide" href="/">Back to menu</a>`);const ag=$('again');if(ag)ag.onclick=()=>{closeModal();Net.act({a:'again'})}}
+  if(!G.done&&shownOver){shownOver=false;closeModal()}
+  Net.sync();
+}
+Net.init({game:'minigolf',title:'Minigolf',min:1,max:4,
+  onStart:players=>start(players),onAction,getState:()=>G,
+  onState:s=>{G=s;if(!G.fx)G.fx={};render()},
+  onResume:s=>{G=s;if(!G.inv){G.inv=G.players.map(()=>[]);G.pending=G.players.map(()=>({}));G.fx={};G.pups=[];G.pupN=0}if(G.ball.sunk)nextPlayer();else render()}});
+</script></body></html>

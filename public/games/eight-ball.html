@@ -1,0 +1,173 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>8 Ball Pool</title><link rel="stylesheet" href="common.css"><style>
+/* Pool hall: dark room, a lamp over the table, wooden floor */
+body::before{display:none}
+body{background:radial-gradient(ellipse 60% 50% at 50% 45%,#2e5a3c55,#0000 70%),radial-gradient(ellipse at 50% 0%,#3a2a1a,#0d0907 70%);background-attachment:fixed}
+.wrap{max-width:1180px}
+.lamp{position:relative;height:34px;margin:-6px auto 4px;width:min(70%,640px)}
+.lamp::before{content:"";position:absolute;left:0;right:0;top:0;height:20px;border-radius:0 0 50% 50%/0 0 100% 100%;background:linear-gradient(#1f5a36,#0f3a22);box-shadow:0 20px 60px 20px #fff3c422,inset 0 -3px 0 #ffe9a0}
+.lamp::after{content:"";position:absolute;left:10%;right:10%;top:18px;height:10px;border-radius:50%;background:radial-gradient(#fff6d0,#0000 70%);filter:blur(2px)}
+.players{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;margin-bottom:10px;align-items:center}
+.vs{font-weight:900;font-size:1.3rem;color:#ffe9a0;text-shadow:0 0 12px #ffcf6a88;letter-spacing:.05em}
+.pl{display:flex;align-items:center;gap:12px;background:linear-gradient(160deg,#2a2016ee,#1a130dee);border:2px solid #4a3a28;border-radius:16px;padding:10px 14px;box-shadow:0 10px 30px #0008;transition:border-color .2s,box-shadow .2s}
+.pl.right{flex-direction:row-reverse;text-align:right}.pl.right .mini{justify-content:flex-end}
+.pl.active{border-color:#ffcf6a;box-shadow:0 0 0 3px #ffcf6a33,0 10px 30px #0008}
+.pav{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:1.2rem;color:#fff;flex:none;border:3px solid #fff3;box-shadow:inset 0 -4px 8px #0005}
+.pinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.pl b{font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pl small{color:#d9c9a8;font-weight:800;font-size:.78rem}
+.mini{display:flex;gap:4px;flex-wrap:wrap;min-height:20px}.mini i{width:20px;height:20px;border-radius:50%;display:inline-block;box-shadow:inset -3px -4px 6px #0006,inset 2px 2px 4px #fff6,0 2px 3px #0008}.mini i.gone{opacity:.15;filter:grayscale(1)}
+@media (max-width:640px){.players{grid-template-columns:1fr}.vs{display:none}.pl.right{flex-direction:row;text-align:left}.pl.right .mini{justify-content:flex-start}}
+.turnbar{background:linear-gradient(180deg,#3a2a1a,#241a10);border:1px solid #5a4430;color:#ffe9c4}
+.turnbar.mine{background:linear-gradient(180deg,#ffd27a,#f5a524);color:#2a1a00;border-color:#ffd27a}
+canvas{width:100%;aspect-ratio:1000/560;display:block;border-radius:22px;touch-action:none;box-shadow:0 30px 80px #000d,0 0 0 1px #0008}
+canvas.mine{cursor:crosshair}
+.power{position:relative;height:16px;background:#1a130d;border:1px solid #4a3a28;border-radius:9px;margin-top:14px;overflow:hidden;box-shadow:inset 0 2px 6px #000}.power i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5fd39a,#f8bd59,#ff6b6b);box-shadow:0 0 12px #f8bd5988}
+.power::after{content:"POWER";position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:.62rem;font-weight:900;letter-spacing:.14em;color:#ffffff88}
+.msg{color:#f3e6cc}
+</style></head><body>
+<header class="top"><div class="brand"><i>8</i> 8 Ball Pool</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
+<main class="wrap"><div class="lamp" aria-hidden="true"></div><div class="players" id="players"></div><div class="turnbar" id="turnbar"></div>
+<canvas id="cv" width="1000" height="560" aria-label="Pool table. On your turn, point to aim, press and hold to charge, release to shoot."></canvas>
+<div class="power"><i id="pw"></i></div><div class="msg" id="msg"></div>
+<p class="muted" style="text-align:center;font-size:.85rem">On your turn, point to aim. Press and hold to build power, then release to shoot. After a foul, the other player places the cue ball anywhere.</p></main>
+<script src="common.js"></script><script src="net.js"></script><script>
+const cv=$('cv'),ctx=cv.getContext('2d'),R=11,X0=50,X1=950,Y0=50,Y1=510;
+const POCKETS=[[X0,Y0,24],[500,Y0-6,21],[X1,Y0,24],[X0,Y1,24],[500,Y1+6,21],[X1,Y1,24]];
+const BC=['#fff','#f4c430','#2456c9','#d63a2f','#6b3fa0','#f07a1a','#1f8a4c','#8b2331','#111'];
+const col=n=>BC[n>8?n-8:n],type=n=>n===8?'eight':n<8?'solids':'stripes';
+let G=null,aim={x:700,y:280},charging=null,lastAimSent=0,shownOver=false;
+const cue=()=>G.balls[0],moving=()=>G.balls.some(b=>!b.in&&(b.vx||b.vy));
+const myTurn=()=>G&&G.turn===Net.mySeat()&&(G.phase==='aim'||G.phase==='place');
+// Host logic
+function rack(){
+  const balls=[{n:0,x:250,y:280,vx:0,vy:0,in:false}],order=shuffle([1,2,3,4,5,6,7,9,10,11,12,13,14,15]);order.splice(4,0,8);
+  if(type(order[10])===type(order[14])){const j=order.findIndex((n,i)=>i!==4&&i<10&&type(n)!==type(order[14]));[order[10],order[j]]=[order[j],order[10]]}
+  let k=0;for(let i=0;i<5;i++)for(let j=0;j<=i;j++)balls.push({n:order[k++],x:700+i*(R*Math.sqrt(3)+.4),y:280+(j-i/2)*(2*R+.4),vx:0,vy:0,in:false});
+  return balls;
+}
+function start(players){G={players:players.slice(0,2).map(p=>({name:p.name,uid:p.uid,color:p.color,group:null})),balls:rack(),turn:0,inHand:false,phase:'aim',broke:false,msg:'',aim:null,winner:-1};shownOver=false;G.msg=G.players[0].name+' breaks.';render()}
+function physics(){
+  const balls=G.balls,shot=G.shot,sub=8;
+  for(let s=0;s<sub;s++){
+    for(const b of balls){if(b.in)continue;b.x+=b.vx/sub;b.y+=b.vy/sub;
+      for(const[px,py,pr]of POCKETS)if(Math.hypot(b.x-px,b.y-py)<pr){b.in=true;b.vx=b.vy=0;shot.potted.push(b.n);break}
+      if(b.in)continue;
+      if(b.x<X0+R){b.x=X0+R;b.vx=Math.abs(b.vx)*.8}if(b.x>X1-R){b.x=X1-R;b.vx=-Math.abs(b.vx)*.8}
+      if(b.y<Y0+R){b.y=Y0+R;b.vy=Math.abs(b.vy)*.8}if(b.y>Y1-R){b.y=Y1-R;b.vy=-Math.abs(b.vy)*.8}}
+    for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){const a=balls[i],b=balls[j];if(a.in||b.in)continue;const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=2*R||d===0)continue;
+      const nx=dx/d,ny=dy/d,ov=(2*R-d)/2;a.x-=nx*ov;a.y-=ny*ov;b.x+=nx*ov;b.y+=ny*ov;const vr=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(vr>0){const J=vr*.985;a.vx-=J*nx;a.vy-=J*ny;b.vx+=J*nx;b.vy+=J*ny}
+      if(shot.first===null&&(a.n===0||b.n===0))shot.first=a.n===0?b.n:a.n}}
+  // Rolling friction plus a little constant drag, so shots settle in a few seconds.
+  for(const b of balls){if(b.in)continue;const sp=Math.hypot(b.vx,b.vy),ns=Math.max(0,sp*.985-.012);if(ns<.04){b.vx=b.vy=0;continue}b.vx*=ns/sp;b.vy*=ns/sp}
+  if(!moving())resolve();else Net.sync();
+}
+function shoot(angle,power){const c=cue(),sp=2+Math.max(0,Math.min(1,power))*26;c.vx=Math.cos(angle)*sp;c.vy=Math.sin(angle)*sp;G.shot={potted:[],first:null};G.phase='rolling';G.aim=null;G.msg='';render()}
+function remaining(g){return G.balls.filter(b=>b.n&&!b.in&&type(b.n)===g).length}
+function free(x,y){return x>=X0+R&&x<=X1-R&&y>=Y0+R&&y<=Y1-R&&G.balls.every(b=>b.in||b.n===0||Math.hypot(b.x-x,b.y-y)>2*R+1)}
+function resolve(){
+  const shot=G.shot,me=G.players[G.turn],op=G.players[1-G.turn],pot=shot.potted,scratch=pot.includes(0),objs=pot.filter(n=>n>0),grp=me.group;
+  const hadLeft=grp?remaining(grp)+objs.filter(n=>type(n)===grp).length:null;
+  if(objs.includes(8)){
+    if(!G.broke){const e=G.balls.find(b=>b.n===8);e.in=false;e.x=700;e.y=280;while(!free(e.x,e.y))e.x+=2*R+1;return finishShot(scratch,'The 8 went down on the break and was re-spotted.',scratch,scratch)}
+    const won=grp&&hadLeft===0&&!scratch&&shot.first===8;G.winner=won?G.turn:1-G.turn;
+    G.phase='over';G.msg=won?me.name+' sank the 8 ball.':me.name+(grp&&hadLeft===0?' fouled on the 8 ball.':' sank the 8 ball too early.');return render()}
+  let foul='';
+  if(scratch)foul='Scratch!';else if(shot.first===null)foul='No ball was hit.';
+  else if(grp&&type(shot.first)!==grp&&!(hadLeft===0&&shot.first===8))foul='Wrong ball hit first.';
+  else if(!grp&&G.broke&&shot.first===8)foul='You can\'t hit the 8 first on an open table.';
+  let note='';
+  if(!foul&&!grp&&G.broke&&objs.length){me.group=type(objs[0]);op.group=me.group==='solids'?'stripes':'solids';note=me.name+' takes '+me.group+'. '}
+  const keep=!foul&&objs.some(n=>type(n)===me.group||(!me.group&&!G.broke));
+  finishShot(scratch,foul?foul+' '+op.name+' has ball in hand.':note+(keep?me.name+' shoots again.':''),!keep||!!foul,!!foul);
+}
+function finishShot(scratch,text,swap,inHand){
+  G.broke=true;if(swap)G.turn=1-G.turn;G.inHand=!!inHand||scratch;
+  if(G.inHand){const c=cue();c.in=true;c.vx=c.vy=0}
+  G.phase=G.inHand?'place':'aim';G.msg=(text?text+' ':'')+G.players[G.turn].name+(G.inHand?' places the cue ball.':' to shoot.');render();
+}
+function onAction(seat,a){
+  if(!G)return;
+  if(a.a==='again'&&G.phase==='over'&&Net.isHost)return start([G.players[1],G.players[0]]);
+  if(seat!==G.turn)return;
+  if(a.a==='aim'&&G.phase==='aim'){G.aim={a:+a.angle,p:+a.power||0};Net.sync();return}
+  if(a.a==='place'&&G.phase==='place'&&free(+a.x,+a.y)){const c=cue();c.x=+a.x;c.y=+a.y;c.in=false;G.inHand=false;G.phase='aim';G.msg=G.players[G.turn].name+' to shoot.';return render()}
+  if(a.a==='shoot'&&G.phase==='aim'&&isFinite(a.angle))shoot(+a.angle,+a.power);
+}
+// Drawing (everyone)
+function ghost(angle){const c=cue(),dx=Math.cos(angle),dy=Math.sin(angle);let best=Infinity,hit=null;
+  for(const b of G.balls){if(b.in||b.n===0)continue;const fx=c.x-b.x,fy=c.y-b.y,B=fx*dx+fy*dy,C=fx*fx+fy*fy-4*R*R,disc=B*B-C;if(disc<0)continue;const t=-B-Math.sqrt(disc);if(t>0&&t<best){best=t;hit=b}}
+  const tw=Math.min(dx>0?(X1-R-c.x)/dx:dx<0?(X0+R-c.x)/dx:Infinity,dy>0?(Y1-R-c.y)/dy:dy<0?(Y0+R-c.y)/dy:Infinity);if(best>tw){best=tw;hit=null}
+  return{x:c.x+dx*best,y:c.y+dy*best,hit}}
+function drawBall(b){const{x,y,n}=b;
+  const sh=ctx.createRadialGradient(x+3,y+4,1,x+3,y+4,R+3);sh.addColorStop(0,'#000a');sh.addColorStop(1,'#0000');ctx.fillStyle=sh;ctx.beginPath();ctx.arc(x+3,y+4,R+3,0,7);ctx.fill();
+  if(n>8){ctx.fillStyle='#f7f3e8';ctx.beginPath();ctx.arc(x,y,R,0,7);ctx.fill();ctx.save();ctx.beginPath();ctx.arc(x,y,R,0,7);ctx.clip();ctx.fillStyle=col(n);ctx.fillRect(x-R,y-R*.58,2*R,R*1.16);ctx.restore()}
+  else{ctx.fillStyle=n?col(n):'#f7f3e8';ctx.beginPath();ctx.arc(x,y,R,0,7);ctx.fill()}
+  if(n){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,5.4,0,7);ctx.fill();ctx.fillStyle='#111';ctx.font='bold 7.5px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(n,x,y+.5)}
+  const sp=ctx.createRadialGradient(x-4,y-5,.5,x,y,R);sp.addColorStop(0,'#ffffffcc');sp.addColorStop(.25,'#ffffff22');sp.addColorStop(.7,'#0000');sp.addColorStop(1,'#0006');ctx.fillStyle=sp;ctx.beginPath();ctx.arc(x,y,R,0,7);ctx.fill()}
+function power(){const t=((performance.now()-charging)/1300)%2;return t<1?t:2-t}
+function drawCue(angle,pw,guide){const c=cue(),g=ghost(angle);
+  if(guide){ctx.setLineDash([6,6]);ctx.strokeStyle='#ffffffaa';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(c.x,c.y);ctx.lineTo(g.x,g.y);ctx.stroke();ctx.setLineDash([]);ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(g.x,g.y,R,0,7);ctx.stroke();
+    if(g.hit){const me=G.players[G.turn],a2=Math.atan2(g.hit.y-g.y,g.hit.x-g.x),good=type(g.hit.n)===me.group||(!me.group&&g.hit.n!==8)||(g.hit.n===8&&me.group&&remaining(me.group)===0);ctx.strokeStyle=good?'#5fd39a':'#ff6b6b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(g.hit.x,g.hit.y);ctx.lineTo(g.hit.x+Math.cos(a2)*60,g.hit.y+Math.sin(a2)*60);ctx.stroke()}}
+  const back=R+8+pw*60,dx=-Math.cos(angle),dy=-Math.sin(angle),nx=-dy,ny=dx,L=380,P=(d,w)=>[c.x+dx*(back+d)+nx*w,c.y+dy*(back+d)+ny*w];
+  ctx.save();ctx.shadowColor='#000a';ctx.shadowBlur=10;ctx.shadowOffsetY=6;
+  const seg=(d0,d1,w0,w1,fill)=>{ctx.fillStyle=fill;ctx.beginPath();ctx.moveTo(...P(d0,w0));ctx.lineTo(...P(d1,w1));ctx.lineTo(...P(d1,-w1));ctx.lineTo(...P(d0,-w0));ctx.closePath();ctx.fill()};
+  const wood=ctx.createLinearGradient(...P(0,0),...P(L,0));wood.addColorStop(0,'#f1d9a8');wood.addColorStop(.6,'#c9975a');wood.addColorStop(1,'#8a5a2a');
+  seg(0,3,2.6,2.8,'#3a6bd6');seg(3,12,2.8,3,'#f4f1ea');seg(12,L*.62,3,4.6,wood);seg(L*.62,L*.8,4.6,5.2,'#1e1410');seg(L*.8,L,5.2,6,'#5a2a14');
+  ctx.restore()}
+let tableImg=null;
+function paintTable(c){
+  const rail=c.createLinearGradient(0,0,0,560);rail.addColorStop(0,'#7a3a1c');rail.addColorStop(.5,'#5a2610');rail.addColorStop(1,'#3e1a0a');c.fillStyle=rail;c.beginPath();c.roundRect(0,0,1000,560,26);c.fill();
+  c.globalAlpha=.12;for(let k=0;k<70;k++){c.strokeStyle=k%2?'#000':'#e0a070';c.lineWidth=1;c.beginPath();const y=Math.random()*560;c.moveTo(0,y);c.bezierCurveTo(300,y+Math.random()*20-10,700,y+Math.random()*20-10,1000,y);c.stroke()}c.globalAlpha=1;
+  c.strokeStyle='#ffffff22';c.lineWidth=2;c.beginPath();c.roundRect(4,4,992,552,23);c.stroke();
+  c.fillStyle='#0f5a37';c.fillRect(X0-16,Y0-16,X1-X0+32,Y1-Y0+32);
+  const felt=c.createRadialGradient(500,280,40,500,280,560);felt.addColorStop(0,'#2aa56a');felt.addColorStop(.55,'#1c8452');felt.addColorStop(1,'#115e39');c.fillStyle=felt;c.fillRect(X0,Y0,X1-X0,Y1-Y0);
+  for(let k=0;k<9000;k++){c.fillStyle=Math.random()<.5?'#ffffff08':'#00000010';c.fillRect(X0+Math.random()*(X1-X0),Y0+Math.random()*(Y1-Y0),1.2,1.2)}
+  const ic=c.createLinearGradient(0,Y0-16,0,Y0);ic.addColorStop(0,'#0a3d25');ic.addColorStop(1,'#1c8452');c.fillStyle=ic;c.fillRect(X0,Y0-16,X1-X0,16);
+  const ic2=c.createLinearGradient(0,Y1,0,Y1+16);ic2.addColorStop(0,'#1c8452');ic2.addColorStop(1,'#0a3d25');c.fillStyle=ic2;c.fillRect(X0,Y1,X1-X0,16);
+  c.strokeStyle='#ffffff26';c.lineWidth=1;c.beginPath();c.moveTo(250,Y0);c.lineTo(250,Y1);c.stroke();c.fillStyle='#ffffff40';c.beginPath();c.arc(750,280,3,0,7);c.fill();c.beginPath();c.arc(250,280,3,0,7);c.fill();
+  [[250,24],[500,24],[750,24],[250,536],[500,536],[750,536],[24,280],[976,280],[24,165],[24,395],[976,165],[976,395]].forEach(([x,y])=>{const g=c.createRadialGradient(x-1,y-1,0,x,y,6);g.addColorStop(0,'#fffaf0');g.addColorStop(1,'#c9b894');c.fillStyle=g;c.beginPath();c.moveTo(x,y-5);c.lineTo(x+4,y);c.lineTo(x,y+5);c.lineTo(x-4,y);c.closePath();c.fill()});
+  POCKETS.forEach(([x,y,r])=>{c.fillStyle='#b8893a';c.beginPath();c.arc(x,y,r+5,0,7);c.fill();const g=c.createRadialGradient(x,y,2,x,y,r);g.addColorStop(0,'#000');g.addColorStop(.7,'#050505');g.addColorStop(1,'#2a2a2a');c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill()});
+}
+function draw(){
+  if(!tableImg){tableImg=document.createElement('canvas');tableImg.width=1000;tableImg.height=560;paintTable(tableImg.getContext('2d'))}
+  ctx.clearRect(0,0,1000,560);ctx.drawImage(tableImg,0,0);
+  if(!G)return;
+  G.balls.forEach(b=>{if(!b.in)drawBall(b)});
+  if(G.phase==='place'&&myTurn()){const ok=free(aim.x,aim.y);ctx.globalAlpha=.7;drawBall({x:Math.max(X0+R,Math.min(X1-R,aim.x)),y:Math.max(Y0+R,Math.min(Y1-R,aim.y)),n:0});ctx.globalAlpha=1;if(!ok){ctx.strokeStyle='#ff6b6b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(aim.x,aim.y,R+3,0,7);ctx.stroke()}}
+  if(G.phase==='aim'){const c=cue();if(myTurn()){const a=Math.atan2(aim.y-c.y,aim.x-c.x),pw=charging?power():0;drawCue(a,pw,true);const now=performance.now();if(now-lastAimSent>120){lastAimSent=now;Net.act({a:'aim',angle:a,power:pw})}}
+    else if(G.aim)drawCue(G.aim.a,G.aim.p,false)}
+}
+// Host physics runs on a timer (not animation frames) so it keeps going when the host tab is in the background.
+let simLast=performance.now();
+setInterval(()=>{const now=performance.now();if(!(G&&G.phase==='rolling'&&Net.isHost)){simLast=now;return}let n=Math.min(240,Math.floor((now-simLast)/16.7));simLast+=n*16.7;while(n-->0&&G.phase==='rolling')physics()},16);
+// Sounds come from watching the balls every frame: sharp speed changes are hits, and new pocketed balls drop.
+let psnap=null;
+function poolSfx(){if(!G||!G.balls)return;const me=Net.mySeat(),v=G.balls.map(b=>[b.vx||0,b.vy||0]),inN=G.balls.filter(b=>b.in).length,p=psnap;
+  psnap={v,inN,phase:G.phase,msg:G.msg,turn:G.turn,bn:G.balls.length};if(!p||p.bn!==G.balls.length)return;
+  if(inN>p.inN)SFX.play('pocket');
+  if(G.phase==='rolling'&&p.phase!=='rolling')SFX.play('putt');
+  else if(G.phase==='rolling'){let hit=0;v.forEach(([x,y],i)=>{hit=Math.max(hit,Math.hypot(x-p.v[i][0],y-p.v[i][1]))});if(hit>1.2)SFX.play('clack',{gap:60})}
+  if(G.msg!==p.msg&&/Scratch|No ball|Wrong ball|can't hit/.test(G.msg))SFX.play('error');
+  if(G.turn!==p.turn&&G.turn===me&&G.phase!=='over')setTimeout(()=>SFX.play('turn'),250);
+  if(G.phase==='over'&&p.phase!=='over')SFX.play(G.winner===me?'win':'lose')}
+function loop(){draw();poolSfx();$('pw').style.width=(charging&&myTurn()?power()*100:G&&G.aim&&!myTurn()?G.aim.p*100:0)+'%';requestAnimationFrame(loop)}
+function pt(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*1000/r.width,y:(e.clientY-r.top)*560/r.height}}
+cv.addEventListener('pointermove',e=>Object.assign(aim,pt(e)));
+cv.addEventListener('pointerdown',e=>{if(!myTurn())return;Object.assign(aim,pt(e));if(G.phase==='aim'){cv.setPointerCapture(e.pointerId);charging=performance.now()}});
+cv.addEventListener('pointerup',e=>{if(!G)return;Object.assign(aim,pt(e));
+  if(G.phase==='place'&&myTurn()){if(free(aim.x,aim.y))Net.act({a:'place',x:aim.x,y:aim.y});return}
+  if(G.phase==='aim'&&charging&&myTurn()){const p=power(),c=cue();charging=null;Net.act({a:'shoot',angle:Math.atan2(aim.y-c.y,aim.x-c.x),power:p})}charging=null});
+cv.addEventListener('pointercancel',()=>charging=null);
+function render(){
+  const me=Net.mySeat();
+  $('players').innerHTML=G.players.map((p,i)=>{const nums=p.group==='solids'?[1,2,3,4,5,6,7]:p.group==='stripes'?[9,10,11,12,13,14,15]:[];return (i===1?'<div class="vs">VS</div>':'')+`<div class="pl${i===1?' right':''}${i===G.turn&&G.phase!=='over'?' active':''}"><div class="pav" style="background:${p.color}">${esc((p.name||'?')[0].toUpperCase())}</div><div class="pinfo"><b>${esc(p.name)}${i===me?' (you)':''}</b><small>${p.group?(p.group==='solids'?'● Solids':'◐ Stripes')+' · '+remaining(p.group)+' left':'Open table'}</small><div class="mini">${nums.map(n=>`<i class="${G.balls.find(b=>b.n===n).in?'gone':''}" style="background:${n>8?`linear-gradient(#f6f2e6 25%,${col(n)} 25% 75%,#f6f2e6 75%)`:col(n)}"></i>`).join('')}</div></div></div>`}).join('');
+  const mine=G.turn===me;$('turnbar').textContent=G.phase==='over'?'Game over':G.phase==='rolling'?'Balls rolling…':mine?(G.phase==='place'?'Your turn: click to place the cue ball':'Your shot: aim, hold and release'):G.players[G.turn].name+'’s shot';
+  $('turnbar').classList.toggle('mine',myTurn());cv.classList.toggle('mine',myTurn());$('msg').textContent=G.msg;
+  if(G.phase==='over'&&!shownOver){shownOver=true;const w=G.players[G.winner];modal(`<h2>${esc(w.name)} wins!</h2><p>${esc(G.msg)}</p>${Net.isHost?'<button class="primary wide" id="again">Play again</button>':'<p class="muted">Waiting for the host…</p>'}<a class="ghost wide" href="/">Back to menu</a>`);const ag=$('again');if(ag)ag.onclick=()=>{closeModal();Net.act({a:'again'})}}
+  if(G.phase!=='over'&&shownOver){shownOver=false;closeModal()}
+  Net.sync();
+}
+Net.init({game:'eight-ball',title:'8 Ball Pool',min:2,max:2,
+  onStart:players=>start(players),onAction,getState:()=>G,
+  onState:s=>{G=s;render()},onResume:s=>{G=s;render()}});
+requestAnimationFrame(loop);
+</script></body></html>

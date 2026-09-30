@@ -1,0 +1,123 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Darts</title><link rel="stylesheet" href="common.css"><style>
+/* Pub scene: brick wall, warm spotlight, wooden cabinet and a chalk scoreboard */
+body::before{display:none}
+body{background:radial-gradient(ellipse 55% 60% at 38% 38%,#ffcf8a3a,#0000 70%),linear-gradient(#0000,#0008),repeating-linear-gradient(0deg,#3a1d14 0 2px,#0000 2px 34px),repeating-linear-gradient(90deg,#3a1d14 0 2px,#0000 2px 68px) 0 0/68px 68px,linear-gradient(#7a3a26,#5a2a1c);background-attachment:fixed}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:repeating-linear-gradient(90deg,#0000 0 32px,#3a1d14 32px 34px,#0000 34px 68px) 0 34px/68px 68px;opacity:.9}
+.layout{display:grid;grid-template-columns:minmax(0,600px) 340px;gap:70px;justify-content:center;align-items:start}
+@media (max-width:980px){.layout{grid-template-columns:1fr}}
+.cabinet{position:relative;padding:22px;border-radius:18px;background:linear-gradient(135deg,#8a5a32,#5c3a1e 45%,#7a4e2a);box-shadow:0 30px 60px #000c,inset 0 2px 0 #ffffff33,inset 0 0 0 6px #4a2e16}
+.cabinet::before,.cabinet::after{content:"";position:absolute;top:10px;bottom:10px;width:18%;background:linear-gradient(90deg,#6b4424,#8a5a32);box-shadow:inset 0 0 0 5px #4a2e16,0 10px 30px #0008;border-radius:10px}
+.cabinet::before{left:-15%;transform:perspective(600px) rotateY(55deg);transform-origin:right center}
+.cabinet::after{right:-15%;transform:perspective(600px) rotateY(-55deg);transform-origin:left center}
+@media (max-width:980px){.cabinet::before,.cabinet::after{display:none}}
+.cabinet .inner{position:relative;border-radius:10px;background:radial-gradient(circle at 50% 45%,#2a1c14,#120a06);padding:14px;box-shadow:inset 0 0 30px #000}
+canvas{width:100%;aspect-ratio:1;display:block;border-radius:50%;touch-action:none}
+canvas.mine{cursor:none}
+.sign{display:block;margin:0 auto 14px;width:max-content;max-width:100%;padding:10px 22px;border-radius:10px;background:linear-gradient(#a8743e,#7a4e2a);color:#fff3dc;font-weight:900;letter-spacing:.04em;text-shadow:0 2px 0 #0006;box-shadow:0 8px 20px #0008,inset 0 1px 0 #ffffff44;text-align:center}
+.sign.mine{background:linear-gradient(#ffd27a,#f5a524);color:#3a2000;text-shadow:none;animation:signPulse 1.2s ease-in-out infinite alternate}
+@keyframes signPulse{to{box-shadow:0 8px 30px #f5a52488,inset 0 1px 0 #fff8}}
+.chalk{background:radial-gradient(ellipse at 30% 20%,#2f4a3a,#1c2e24 70%);border:12px solid #7a4e2a;border-image:linear-gradient(135deg,#a8743e,#5c3a1e) 1;box-shadow:0 20px 40px #000a,inset 0 0 30px #0009;padding:18px;color:#f1f5ee;font-family:'Segoe Print','Chalkboard SE','Comic Sans MS',cursive}
+.chalk .eyebrow{color:#cfe3d4;font-family:inherit;letter-spacing:.06em;font-size:.85rem}
+.big{font-size:4.2rem;font-weight:700;line-height:1;color:#fff;text-shadow:0 0 1px #fff,0 0 12px #ffffff55;font-family:inherit}
+.throws{display:flex;gap:8px;margin:12px 0}.throws span{flex:1;text-align:center;padding:8px;border:2px dashed #ffffff55;border-radius:8px;font-weight:700;min-height:2.4em;font-size:1.1rem}
+.throws span.hit{border-style:solid;border-color:#ffe27a;color:#ffe27a}
+.chalk .msg{color:#e6f0e8;font-family:inherit}
+.chalk table.scores th{color:#cfe3d4;font-family:inherit;border-color:#ffffff33}.chalk table.scores td{border-color:#ffffff22;font-family:inherit}
+.chalk table.scores tr.active td{background:#ffffff14}
+.hint{color:#ffe9cf;text-align:center;font-size:.85rem;text-shadow:0 1px 2px #000}
+</style></head><body>
+<header class="top"><div class="brand"><i>🎯</i> Darts</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
+<main class="wrap"><div class="layout"><div><div class="sign" id="turnbar"></div><div class="cabinet"><div class="inner"><canvas id="cv" width="700" height="700" aria-label="Dartboard. On your turn, move to aim and click to throw."></canvas></div></div><p class="hint">On your turn, move to aim. Your hand wobbles, so time your click. Three darts per turn.</p></div>
+<aside style="display:flex;flex-direction:column;gap:14px"><section class="chalk"><div class="eyebrow" id="who"></div><div class="big" id="left"></div><div class="throws" id="throws"></div><div class="msg" id="msg"></div><button class="primary wide" id="nextBtn" hidden>Next player</button></section>
+<section class="chalk"><div class="eyebrow">Scoreboard</div><table class="scores" id="board"></table></section></aside></div></main>
+<script src="common.js"></script><script src="net.js"></script><script>
+const NUMS=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const cv=$('cv'),ctx=cv.getContext('2d'),C=350,SC=300/170;
+let S=null,aim={x:C,y:C,inside:false},lastAimSent=0,nextT=null,shownOver=false;
+function scoreAt(x,y){const dx=(x-C)/SC,dy=(y-C)/SC,r=Math.hypot(dx,dy);if(r>170)return{v:0,l:'Miss',dbl:false};if(r<=6.35)return{v:50,l:'Bull',dbl:true};if(r<=15.9)return{v:25,l:'25',dbl:false};
+  let a=Math.atan2(dx,-dy)*180/Math.PI;a=(a+360+9)%360;const n=NUMS[Math.floor(a/18)];
+  if(r>=99&&r<=107)return{v:n*3,l:'T'+n,dbl:false};if(r>=162)return{v:n*2,l:'D'+n,dbl:true};return{v:n,l:String(n),dbl:false}}
+let boardImg=null;
+function drawBoard(){if(!boardImg){boardImg=document.createElement('canvas');boardImg.width=boardImg.height=700;paintBoard(boardImg.getContext('2d'))}ctx.clearRect(0,0,700,700);ctx.drawImage(boardImg,0,0)}
+function paintBoard(ctx){
+  const sur=ctx.createRadialGradient(C,C,280,C,C,350);sur.addColorStop(0,'#1a1a1a');sur.addColorStop(1,'#050505');ctx.fillStyle=sur;ctx.beginPath();ctx.arc(C,C,348,0,7);ctx.fill();
+  const ring=(r1,r2,colA,colB)=>{for(let i=0;i<20;i++){const a0=(i*18-9-90)*Math.PI/180,a1=a0+18*Math.PI/180;ctx.beginPath();ctx.arc(C,C,r2*SC,a0,a1);ctx.arc(C,C,r1*SC,a1,a0,true);ctx.closePath();ctx.fillStyle=i%2?colB:colA;ctx.fill()}};
+  ring(107,162,'#1b1b1b','#efe3c2');ring(162,170,'#d23a3a','#1f8a4c');ring(15.9,99,'#1b1b1b','#efe3c2');ring(99,107,'#d23a3a','#1f8a4c');
+  ctx.fillStyle='#1f8a4c';ctx.beginPath();ctx.arc(C,C,15.9*SC,0,7);ctx.fill();ctx.fillStyle='#d23a3a';ctx.beginPath();ctx.arc(C,C,6.35*SC,0,7);ctx.fill();
+  // Sisal fibres
+  for(let k=0;k<5000;k++){const a=Math.random()*Math.PI*2,rr=Math.sqrt(Math.random())*170*SC;ctx.fillStyle=Math.random()<.5?'#ffffff0d':'#0000000f';ctx.fillRect(C+Math.cos(a)*rr,C+Math.sin(a)*rr,1.5,1.5)}
+  // Silver wire: rings and spokes
+  ctx.strokeStyle='#d8dde2';ctx.lineWidth=1.6;ctx.shadowColor='#000';ctx.shadowBlur=2;[6.35,15.9,99,107,162,170].forEach(r=>{ctx.beginPath();ctx.arc(C,C,r*SC,0,7);ctx.stroke()});
+  for(let i=0;i<20;i++){const a=(i*18-9-90)*Math.PI/180;ctx.beginPath();ctx.moveTo(C+Math.cos(a)*15.9*SC,C+Math.sin(a)*15.9*SC);ctx.lineTo(C+Math.cos(a)*170*SC,C+Math.sin(a)*170*SC);ctx.stroke()}
+  ctx.shadowBlur=0;ctx.strokeStyle='#8a8f96';ctx.lineWidth=3;ctx.beginPath();ctx.arc(C,C,300+18,0,7);ctx.stroke();
+  ctx.fillStyle='#f4f4f4';ctx.font='bold 28px Inter,system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  NUMS.forEach((n,i)=>{const a=(i*18-90)*Math.PI/180;ctx.fillText(n,C+Math.cos(a)*322,C+Math.sin(a)*322)});
+}
+function wobble(t){const s=t/1000,amp=26;return{x:Math.sin(s*2.3)*amp+Math.sin(s*5.1)*amp*.45,y:Math.cos(s*1.9)*amp+Math.sin(s*4.3)*amp*.45}}
+const myTurn=()=>S&&S.phase==='throw'&&S.turn===Net.mySeat();
+function drawDart(x,y,col){
+  ctx.save();ctx.fillStyle='#0007';ctx.beginPath();ctx.ellipse(x+16,y+30,10,5,.6,0,7);ctx.fill();
+  const bx=x+22,by=y+34,g=ctx.createLinearGradient(x,y,bx,by);g.addColorStop(0,'#eef2f5');g.addColorStop(.5,'#8a939c');g.addColorStop(1,'#d5dbe0');
+  ctx.strokeStyle=g;ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(bx,by);ctx.stroke();
+  ctx.strokeStyle='#444';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx+10,by+15);ctx.stroke();
+  ctx.fillStyle=col;ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(bx+8,by+12);ctx.lineTo(bx+30,by+16);ctx.lineTo(bx+22,by+26);ctx.lineTo(bx+28,by+40);ctx.lineTo(bx+12,by+26);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#e8e8e8';ctx.beginPath();ctx.arc(x,y,2.5,0,7);ctx.fill();ctx.restore()}
+function reticle(x,y,col){ctx.save();ctx.shadowColor=col;ctx.shadowBlur=12;ctx.strokeStyle=col;ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,16,0,7);ctx.moveTo(x-26,y);ctx.lineTo(x-8,y);ctx.moveTo(x+8,y);ctx.lineTo(x+26,y);ctx.moveTo(x,y-26);ctx.lineTo(x,y-8);ctx.moveTo(x,y+8);ctx.lineTo(x,y+26);ctx.stroke();ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,2.5,0,7);ctx.fill();ctx.restore()}
+function frame(t){drawBoard();
+  if(S){S.darts.forEach(d=>drawDart(d.x,d.y,d.c));
+    if(myTurn()&&aim.inside){const w=wobble(t),x=aim.x+w.x,y=aim.y+w.y;reticle(x,y,'#fff');if(t-lastAimSent>120){lastAimSent=t;Net.act({a:'aim',x:Math.round(x),y:Math.round(y)})}}
+    else if(S.phase==='throw'&&S.aim)reticle(S.aim.x,S.aim.y,S.players[S.turn].color)}
+  requestAnimationFrame(frame)}
+function toCanvas(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*700/r.width,y:(e.clientY-r.top)*700/r.height}}
+cv.addEventListener('pointermove',e=>{Object.assign(aim,toCanvas(e),{inside:true})});
+cv.addEventListener('pointerleave',()=>aim.inside=false);
+cv.addEventListener('pointerdown',e=>{Object.assign(aim,toCanvas(e),{inside:true});if(e.pointerType==='mouse')throwDart()});
+cv.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')throwDart()});
+function throwDart(){if(!myTurn())return;const w=wobble(performance.now()),g=()=>(Math.random()+Math.random()-1)*6;Net.act({a:'throw',x:aim.x+w.x+g(),y:aim.y+w.y+g()})}
+// Host logic
+function hostThrow(x,y){
+  const s=scoreAt(x,y),p=S.players[S.turn];S.darts.push({x,y,c:p.color});S.aim=null;
+  const left=p.left-s.v;S.cur.push(s.l);
+  if(left<0||(S.dbl&&(left===1||(left===0&&!s.dbl)))){S.msg='Bust! Score goes back to '+S.turnStart+'.';p.left=S.turnStart;return endTurn()}
+  p.left=left;
+  if(left===0){S.phase='over';p.wins=(p.wins||0)+1;S.winner=S.turn;S.msg=p.name+' checks out with '+s.l+'! 🎉';return render()}
+  S.msg=s.v?s.l+' · '+s.v+' points':'Missed the board.';
+  if(S.cur.length===3)return endTurn();render();
+}
+function endTurn(){const p=S.players[S.turn];p.history.push(S.turnStart-p.left);S.phase='between';render();clearTimeout(nextT);nextT=setTimeout(()=>{if(S.phase==='between')nextPlayer()},3000)}
+function nextPlayer(){clearTimeout(nextT);S.turn=(S.turn+1)%S.players.length;beginTurn()}
+function beginTurn(){const p=S.players[S.turn];S.cur=[];S.darts=[];S.aim=null;S.turnStart=p.left;S.phase='throw';S.msg=p.name+' to throw.';render()}
+function start(players,o){S={mode:+o.mode||301,dbl:o.dbl===true,players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,left:+o.mode||301,history:[],wins:p.wins||0})),turn:0,darts:[],cur:[],winner:-1};shownOver=false;beginTurn()}
+function onAction(seat,a){
+  if(!S)return;
+  if(a.a==='again'&&S.phase==='over'&&Net.isHost)return start(S.players,{mode:S.mode,dbl:S.dbl});
+  if(seat!==S.turn||seat<0)return;
+  if(a.a==='aim'&&S.phase==='throw'){S.aim={x:+a.x,y:+a.y};Net.sync();return}
+  if(a.a==='throw'&&S.phase==='throw'&&isFinite(a.x)&&isFinite(a.y))hostThrow(+a.x,+a.y);
+  if(a.a==='next'&&S.phase==='between')nextPlayer();
+}
+// Sounds: compare a summary of the state with the last render and play what changed.
+function sfx(){if(!S)return;const me=Net.mySeat();
+  SFX.diff('darts',{n:S.darts.length,turn:S.turn,phase:S.phase,msg:S.msg},(a,b)=>{
+    if(b.n>a.n){SFX.play('thud');const l=S.cur[S.cur.length-1]||'';setTimeout(()=>SFX.play(l==='Bull'||l==='25'?'jackpot':l[0]==='T'?'correct':l==='Miss'?'bounce':l[0]==='D'?'coin':'tick'),170)}
+    if(b.msg!==a.msg&&/^Bust/.test(b.msg))SFX.play('error');
+    if(b.turn!==a.turn&&b.turn===me)SFX.play('turn');
+    if(b.phase==='over'&&a.phase!=='over')SFX.play(S.winner===me?'win':'lose')})}
+function render(){sfx();
+  const p=S.players[S.turn],me=Net.mySeat(),mine=S.turn===me;
+  $('turnbar').textContent=S.phase==='over'?'Game over':mine?(S.phase==='throw'?'Your turn: throw!':'Your turn is over'):p.name+' is throwing';$('turnbar').classList.toggle('mine',mine&&S.phase==='throw');cv.classList.toggle('mine',myTurn());
+  $('who').textContent=p.name+(S.phase==='throw'?' · dart '+(S.cur.length+1)+' of 3':'');$('who').style.color=p.color;
+  $('left').textContent=p.left;$('throws').innerHTML=[0,1,2].map(i=>`<span class="${S.cur[i]&&S.cur[i]!=='Miss'?'hit':''}">${S.cur[i]?'🎯 '+esc(S.cur[i]):'–'}</span>`).join('');
+  $('msg').textContent=S.msg;$('nextBtn').hidden=!(S.phase==='between'&&mine);
+  $('board').innerHTML='<tr><th>Player</th><th>Left</th><th>Avg</th><th>Wins</th></tr>'+S.players.map((q,i)=>`<tr class="${i===S.turn?'active':''}"><td style="color:${q.color};font-weight:800">${esc(q.name)}${i===me?' (you)':''}</td><td>${q.left}</td><td>${q.history.length?(q.history.reduce((a,b)=>a+b,0)/q.history.length).toFixed(1):'–'}</td><td>${q.wins||0}</td></tr>`).join('')+`<tr><td colspan="4" class="muted" style="text-align:center">${S.mode}${S.dbl?' · double out':''}</td></tr>`;
+  if(S.phase==='over'&&!shownOver){shownOver=true;const w=S.players[S.winner];modal(`<h2>${esc(w.name)} wins!</h2><p>${esc(S.msg)}</p>${Net.isHost?'<button class="primary wide" id="again">Play again</button>':'<p class="muted">Waiting for the host…</p>'}<a class="ghost wide" href="/">Back to menu</a>`);const ag=$('again');if(ag)ag.onclick=()=>{closeModal();Net.act({a:'again'})}}
+  if(S.phase!=='over'&&shownOver){shownOver=false;closeModal()}
+  Net.sync();
+}
+$('nextBtn').onclick=()=>Net.act({a:'next'});
+Net.init({game:'darts',title:'Darts',min:1,max:4,
+  extra:'<label for="dMode">Game</label><select id="dMode" data-opt="mode"><option value="301">301</option><option value="501">501</option></select><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-opt="dbl" style="width:auto"> Double out (finish on a double or bull)</label>',
+  onStart:(players,o)=>start(players,o),onAction,getState:()=>S,
+  onState:s=>{S=s;render()},onResume:s=>{S=s;if(S.phase==='between'){clearTimeout(nextT);nextT=setTimeout(()=>{if(S.phase==='between')nextPlayer()},3000)}render()}});
+requestAnimationFrame(frame);
+</script></body></html>

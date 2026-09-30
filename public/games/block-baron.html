@@ -1,0 +1,145 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Block Baron — property trading game</title><meta name="description" content="A local multiplayer property trading board game."><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2313222f'/%3E%3Cpath d='M12 33 32 14l20 19v19H12z' fill='%23f8bd59'/%3E%3Cpath d='M26 52V36h12v16' fill='%2313222f'/%3E%3C/svg%3E"><link rel="stylesheet" href="common.css"><style>
+:root{font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#f5f0df;background:#101b25}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.top{height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(16px,3vw,42px);border-bottom:1px solid #30404a;background:#152532}.brand{font-size:1.35rem;font-weight:900;letter-spacing:-.05em;display:flex;gap:11px;align-items:center}.brand i{display:grid;place-items:center;width:35px;height:35px;background:#f8bd59;color:#14222e;border-radius:9px;font-style:normal}.top button,.ghost{border:1px solid #52616a;color:#eee7d5;background:transparent;padding:10px 14px;border-radius:9px;font-weight:700}.shell{display:grid;grid-template-columns:minmax(600px,1fr) 340px;gap:28px;max-width:1510px;margin:auto;padding:26px}.board{width:min(100%,800px);aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);gap:4px;background:#31414b;padding:4px;border:2px solid #55656d;border-radius:16px;box-shadow:0 18px 60px #07121b70}.tile{position:relative;background:#f0ebdc;color:#172631;border-radius:5px;min-width:0;display:flex;flex-direction:column;overflow:hidden;padding:6px;justify-content:space-between;text-align:center}.tile.corner{background:#e6d8b9}.stripe{height:10px;background:var(--tile-color,#c9ab79);margin:-6px -6px 5px}.tile .icon{font-size:1.45rem;line-height:1}.tile .name{font-size:clamp(.54rem,.8vw,.78rem);font-weight:850;line-height:1.1;overflow-wrap:anywhere}.tile .price{font-size:clamp(.54rem,.7vw,.7rem);font-weight:700}.tile .owner{position:absolute;bottom:0;left:0;right:0;height:4px;background:var(--owner)}.tokens{position:absolute;top:30%;left:4px;right:4px;display:flex;flex-wrap:wrap;justify-content:center;gap:3px}.token{width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 1px 3px #0008}.houses{position:absolute;top:3px;right:4px;font-size:.66rem;font-weight:900}.center{grid-area:2/2/8/8;background:radial-gradient(circle at 50% 45%,#27465a,#18313f 70%);border:1px solid #638087;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;min-width:0}.center .emblem{font-size:clamp(3rem,7vw,6rem);line-height:1;margin-bottom:10px}.center h1{font-size:clamp(2rem,5vw,4.5rem);line-height:1;margin:0;color:#f9c464;letter-spacing:-.07em}.center p{font-weight:600;color:#b9cdd0;margin:10px 0 22px}.dice{display:flex;gap:9px;justify-content:center}.die{display:grid;place-items:center;width:51px;height:51px;background:#fff9e9;color:#172631;border-radius:10px;font-size:2rem;box-shadow:0 5px 0 #a69c82}.sidebar{display:flex;flex-direction:column;gap:15px}.panel{border:1px solid #38505c;border-radius:14px;background:#1b2c38;padding:18px}.eyebrow{text-transform:uppercase;color:#93a9ae;font-size:.76rem;font-weight:900;letter-spacing:.12em}.panel h2{font-size:1.3rem;margin:8px 0 14px}.player{display:flex;align-items:center;gap:11px;padding:11px;border:1px solid transparent;border-radius:10px}.player.active{background:#2a4350;border-color:#507483}.player.out{opacity:.45}.player .dot{width:16px;height:16px;border-radius:50%;flex:none}.player .info{flex:1;min-width:0}.player strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.player small{color:#a8bdc2}.player .cash{font-weight:900;color:#f8c464}.action-text{color:#c4d2d1;line-height:1.45;min-height:46px}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}.primary,.secondary,.danger{border:0;border-radius:10px;padding:13px 15px;font-weight:850}.primary{background:#f8bd59;color:#172631}.secondary{background:#345666;color:#f5f0df}.danger{background:#6f3e3b;color:white}.wide{grid-column:1/-1}.feed{max-height:170px;overflow:auto;color:#c3d0cf;font-size:.88rem;line-height:1.5}.feed div{border-top:1px solid #314651;padding:7px 0}.feed div:first-child{border:0}.modal-back{position:fixed;inset:0;background:#07131ccf;display:grid;place-items:center;padding:16px;z-index:10}.modal{width:min(100%,470px);max-height:92vh;overflow:auto;background:#f0ebdc;color:#1d2d36;border-radius:18px;padding:27px;box-shadow:0 22px 80px #0009}.modal h2{font-size:2rem;letter-spacing:-.05em;margin:0 0 8px}.modal p{line-height:1.5;color:#4a5a5c}.modal label{display:block;margin:14px 0 5px;font-weight:800}.modal input,.modal select{width:100%;background:#fff;border:1px solid #aeb7b1;border-radius:8px;padding:12px;color:#172631}.modal .primary{width:100%;margin-top:18px}.modal .ghost{color:#20313c;border-color:#879894}.modal .row{display:flex;gap:8px}.modal .row>*{flex:1}.rule{font-size:.86rem}.properties{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.chip{padding:4px 7px;border-radius:5px;background:#304b58;font-size:.7rem;color:#fff}.badge{display:inline-block;background:#eadab7;border-radius:6px;padding:5px 9px;font-weight:800}.mobile-only{display:none}
+/* Night board, inspired by the reference image. */
+:root{background:#110f1c;color:#f4f1fa}.top{background:#171326;border-color:#302941}.top button,.ghost{border-color:#514969;color:#eeeafa}.shell{max-width:1540px;grid-template-columns:minmax(600px,1fr) 390px;gap:30px}.board{width:min(100%,850px);background:#120f1d;border:0;gap:3px;padding:3px;box-shadow:none}.tile{background:linear-gradient(155deg,#373452,#28253f);color:#f7f3fb;border-radius:8px;text-align:center;padding:5px;justify-content:space-between}.tile.corner{background:#25223c}.stripe{height:16px;border-radius:5px 5px 1px 1px;margin:-5px -5px 2px;box-shadow:0 6px 15px color-mix(in srgb,var(--tile-color) 50%,transparent)}.tile .name{font-weight:900;letter-spacing:-.03em}.tile .price{display:inline-block;align-self:center;background:#77718a;color:white;padding:2px 5px;border-radius:3px}.tile .icon{filter:drop-shadow(0 3px 4px #0008)}.tile .owner{height:5px;border-radius:0 0 5px 5px}.owner-icon{position:absolute;bottom:8px;right:3px;width:23px;height:23px;border-radius:50%;display:grid;place-items:center;background:var(--owner);font-size:.8rem;border:2px solid #eee}.tokens{top:34%;z-index:2;gap:2px}.token{width:25px;height:25px;font-size:.85rem;display:grid;place-items:center;border-radius:50%;box-shadow:0 3px 8px #0009;transition:transform .16s}.center{background:#120f1d;border:0}.center h1{color:#a7f451}.center p{color:#bbb1cf}.die{box-shadow:0 7px 18px #0009}.panel{background:#25203a;border-color:#342c4a}.player.active{background:#312949;border-color:#8a52ee;box-shadow:inset 4px 0 #a065f6}.player .cash{color:#baf17d}.player-avatar{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;font-size:1.3rem;flex:none}.primary{background:#9856f3;color:#fff}.secondary{background:#40335f}.feed div{border-color:#403750}.action-text{color:#d6cce7}@media(max-width:650px){.tile{padding:2px;border-radius:4px}.stripe{height:7px;margin:-2px -2px 1px}.tile .price{padding:1px 2px}.token{width:13px;height:13px;font-size:.43rem;border-width:1px}.owner-icon{width:12px;height:12px;font-size:.4rem;bottom:4px;border-width:1px}.center h1{font-size:1.65rem}}
+@media(max-width:1050px){.shell{grid-template-columns:1fr}.board{margin:auto}.sidebar{display:grid;grid-template-columns:repeat(2,1fr)}.sidebar .panel:first-child{grid-column:1/-1}}@media(max-width:650px){.top{height:60px}.shell{padding:10px;gap:14px}.board{gap:2px;padding:2px;border-width:1px;border-radius:7px}.tile{padding:2px;border-radius:2px}.stripe{height:6px;margin:-2px -2px 2px}.tile .name{font-size:clamp(.35rem,1.45vw,.65rem)}.tile .price{font-size:clamp(.34rem,1.35vw,.6rem)}.tile .icon{font-size:clamp(.8rem,3vw,1.2rem)}.tokens{top:35%}.token{width:9px;height:9px;border-width:1px}.houses{font-size:.5rem}.center{padding:4px}.center .emblem{font-size:2rem}.center h1{font-size:1.8rem}.center p{font-size:.68rem;margin:3px 0 10px}.die{width:32px;height:32px;font-size:1.35rem;border-radius:5px}.sidebar{display:flex}.panel{padding:14px}.top .ghost{padding:7px 9px;font-size:.78rem}}
+
+#netLobby .modal{background:#1c1830;color:#f4f1fa}#netLobby .modal p{color:#c9c2dc}#netLobby .ghost{color:#f4f1fa;border-color:#514969}
+.turnflag{display:inline-block;margin-left:8px;font-size:.7rem;padding:3px 7px;border-radius:6px;background:#f8bd59;color:#172631;vertical-align:middle}
+
+/* Neon city look, and a board that always fits the screen */
+body{background:linear-gradient(#0000 70%,#0a0714),radial-gradient(ellipse 60% 40% at 50% 100%,#8b5cf633,#0000 70%),radial-gradient(ellipse 50% 50% at 10% 0%,#3b1f6e,#0000 60%),#0d0a18;background-attachment:fixed}
+body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:22vh;z-index:-1;pointer-events:none;opacity:.35;background:linear-gradient(#0000,#0000),
+ linear-gradient(to top,#1a1030 0 40%,#0000 40%) 0 100%/60px 100% repeat-x,linear-gradient(to top,#221640 0 70%,#0000 70%) 30px 100%/90px 100% repeat-x,linear-gradient(to top,#160e2a 0 55%,#0000 55%) 10px 100%/140px 100% repeat-x}
+.top{height:auto;min-height:64px;background:linear-gradient(180deg,#1d1734f0,#14102af0);border:0}
+.top .brand{letter-spacing:.02em}
+.shell{align-items:start;padding-top:18px}
+.board{width:min(100%,850px,calc(100vh - 110px));background:#0b0816;border-radius:18px;box-shadow:0 0 0 2px #8b5cf655,0 0 50px #8b5cf62e,0 30px 80px #000c}
+.center{background:radial-gradient(circle at 50% 40%,#2a1f4a,#120f1d 75%);border-radius:12px;box-shadow:inset 0 0 40px #0008}
+</style></head><body><header class="top"><div class="brand"><i>⌂</i> BLOCK BARON</div><div class="row"><a class="ghost" href="/" style="text-decoration:none">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header><main class="shell"><div class="board" id="board" aria-label="Game board"></div><aside class="sidebar"><section class="panel"><div class="eyebrow">Players</div><div id="players"></div></section><section class="panel"><div class="eyebrow" id="turnEyebrow">Turn</div><h2 id="turnTitle"></h2><div class="action-text" id="message"></div><div class="buttons" id="actions"></div></section><section class="panel"><div class="eyebrow">Recent moves</div><div class="feed" id="feed"></div></section></aside></main><div id="modalRoot"></div>
+<script src="common.js"></script><script src="net.js"></script><script src="dice3d.js"></script><script>
+const spaces=[
+{name:'Launch',kind:'go',icon:'🚀'},{name:'Cedar Lane',kind:'property',price:60,rent:8,group:0},{name:'Chance',kind:'chance',icon:'?'},{name:'Maple Street',kind:'property',price:80,rent:10,group:0},{name:'City Tax',kind:'tax',amount:100,icon:'◆'},{name:'Metro Line',kind:'station',price:200,rent:25,icon:'🚆'},{name:'Coral Court',kind:'property',price:100,rent:12,group:1},{name:'Harbor Avenue',kind:'property',price:120,rent:14,group:1},
+{name:'Visiting / Jail',kind:'jail',icon:'🔒'},{name:'Chance',kind:'chance',icon:'?'},{name:'Sunset Drive',kind:'property',price:140,rent:16,group:2},{name:'Palm Plaza',kind:'property',price:160,rent:18,group:2},{name:'Power Works',kind:'utility',price:150,rent:25,icon:'⚡'},{name:'North Station',kind:'station',price:200,rent:25,icon:'🚆'},{name:'Skyline Road',kind:'property',price:180,rent:20,group:3},{name:'Summit Square',kind:'property',price:200,rent:22,group:3},
+{name:'Free Parking',kind:'parking',icon:'🅿'},{name:'Chance',kind:'chance',icon:'?'},{name:'Lagoon Way',kind:'property',price:220,rent:24,group:4},{name:'Marina Mile',kind:'property',price:240,rent:26,group:4},{name:'Water Works',kind:'utility',price:150,rent:25,icon:'💧'},{name:'West Station',kind:'station',price:200,rent:25,icon:'🚆'},{name:'Golden Gate',kind:'property',price:260,rent:28,group:5},{name:'Regal Road',kind:'property',price:280,rent:30,group:5},
+{name:'Go to Jail',kind:'gotojail',icon:'👮'},{name:'Chance',kind:'chance',icon:'?'},{name:'Grand Boulevard',kind:'property',price:320,rent:35,group:6},{name:'Crown Heights',kind:'property',price:350,rent:40,group:6}];
+const colors=['#8babc7','#f3a579','#f1d479','#a984c4','#6bb9a4','#e76d74','#f0b650'];
+const avatars=['🐻','🦊','🐼','🐸'];
+const playerColors=['#f5c15e','#f07876','#74cbd3','#b7a0f2'];
+const CARDS=[['Community grant: collect $120.',120],['Parking ticket: pay $75.',-75],['Renovation rebate: collect $90.',90],['Street repairs: pay $60.',-60],['Business boom: collect $150.',150],['Charity drive: pay $50.',-50]];
+const coords=[];for(let c=7;c>=0;c--)coords.push([7,c]);for(let r=6;r>=0;r--)coords.push([r,0]);for(let c=1;c<8;c++)coords.push([0,c]);for(let r=1;r<7;r++)coords.push([r,7]);
+let G=null,busy=false,botT=null,shownOver=false,manageOpen=false,lastRoll=0;
+const dice3=Dice3D.create(2,{size:52});
+const money=n=>'$'+Math.max(0,Math.round(n)).toLocaleString();
+const current=()=>G.players[G.turn];
+const buyable=s=>['property','station','utility'].includes(s.kind);
+function log(s){G.log.unshift(s);G.log=G.log.slice(0,20)}
+function nextAlive(i){do{i=(i+1)%G.players.length}while(G.players[i].out);return i}
+function owned(pi){return spaces.map((s,n)=>G.props[n]&&G.props[n].o===pi?n:-1).filter(n=>n>=0)}
+function groupComplete(pi,g){return spaces.every((s,n)=>s.group!==g||(G.props[n]&&G.props[n].o===pi))}
+function rent(n){const s=spaces[n],o=G.props[n];
+  if(s.kind==='station')return 25*2**(owned(o.o).filter(k=>spaces[k].kind==='station').length-1);
+  if(s.kind==='utility')return 25*owned(o.o).filter(k=>spaces[k].kind==='utility').length;
+  if(o.h)return s.rent*(o.h+1)*2;return s.rent*(groupComplete(o.o,s.group)?2:1)}
+function pay(from,to,amount,why){const p=G.players[from];p.cash-=amount;if(to!==null)G.players[to].cash+=amount;log(p.name+' paid '+money(amount)+(to===null?' for '+why:' to '+G.players[to].name+' for '+why)+'.');
+  if(p.cash<0){G.phase='debt';G.message=p.name+' owes '+money(-p.cash)+'. Sell properties or declare bankruptcy.'}}
+// Host game flow
+function start(players){G={players:players.slice(0,4).map(p=>({name:p.name,uid:p.uid,bot:p.bot,cash:1500,pos:0,jail:0,out:false})),props:{},turn:0,phase:'roll',dice:[null,null],message:players[0].name+', roll the dice.',log:['Game started. Good luck!'],winner:-1};shownOver=false;done()}
+function done(){render();scheduleBot()}
+function roll(){
+  if(G.phase!=='roll'||busy)return;const p=current(),a=1+(Math.random()*6|0),b=1+(Math.random()*6|0);G.dice=[a,b];G.rollN=(G.rollN||0)+1;
+  if(p.jail>0){p.jail--;if(a===b){p.jail=0;log(p.name+' rolled doubles and left jail.');return afterDice(()=>move(a+b))}
+    G.phase='end';G.message=p.name+' remains in jail ('+p.jail+' turn'+(p.jail===1?'':'s')+' left).';log(G.message);return done()}
+  afterDice(()=>move(a+b));
+}
+// Let the 3D dice land before the token moves.
+function afterDice(fn){busy=true;G.phase='moving';G.message=current().name+' rolled '+G.dice[0]+' + '+G.dice[1]+'.';render();setTimeout(()=>{busy=false;fn()},1100)}
+function move(steps){const p=current();G.phase='moving';G.message=p.name+' is moving '+steps+' spaces…';busy=true;let k=0;
+  const hop=()=>{if(k>=steps){busy=false;return land()}p.pos=(p.pos+1)%spaces.length;k++;if(p.pos===0){p.cash+=200;log(p.name+' passed Launch and collected $200.')}render();setTimeout(hop,170)};hop()}
+function land(){
+  const p=current(),s=spaces[p.pos];log(p.name+' landed on '+s.name+'.');G.phase='end';G.message=p.name+' landed on '+s.name+'.';
+  if(buyable(s)){const o=G.props[p.pos];
+    if(!o){G.phase='buy';G.message='Buy '+s.name+' for '+money(s.price)+'? Base rent '+money(s.rent)+'.'}
+    else if(o.o!==G.turn){pay(G.turn,o.o,rent(p.pos),s.name);if(G.phase!=='debt')G.message='Rent paid at '+s.name+'.'}
+    else G.message=p.name+' owns '+s.name+'.'}
+  else if(s.kind==='tax'){pay(G.turn,null,s.amount,s.name);if(G.phase!=='debt')G.message='Paid '+money(s.amount)+' in city tax.'}
+  else if(s.kind==='gotojail'){p.pos=8;p.jail=2;G.message=p.name+' was sent to jail. Miss up to two turns.';log(G.message)}
+  else if(s.kind==='chance'){const card=CARDS[Math.random()*CARDS.length|0];G.message=card[0];if(card[1]>0){p.cash+=card[1];log(p.name+': '+card[0])}else pay(G.turn,null,-card[1],'a Chance card')}
+  done();
+}
+function buy(){const p=current(),s=spaces[p.pos];if(G.phase!=='buy'||p.cash<s.price)return;G.props[p.pos]={o:G.turn,h:0};p.cash-=s.price;log(p.name+' bought '+s.name+' for '+money(s.price)+'.');G.phase='end';G.message=s.name+' is theirs.';done()}
+function passBuy(){if(G.phase!=='buy')return;G.phase='end';G.message='Passed on '+spaces[current().pos].name+'.';done()}
+function endTurn(){if(G.phase!=='end')return;G.turn=nextAlive(G.turn);G.phase='roll';G.dice=[null,null];G.message=current().name+', roll the dice.';done()}
+function sellValue(n){const s=spaces[n];return s.price/2+(G.props[n].h||0)*s.price*.25}
+function sell(n){const p=current(),o=G.props[n];if(!o||o.o!==G.turn)return;const v=sellValue(n);p.cash+=v;delete G.props[n];log(p.name+' sold '+spaces[n].name+' for '+money(v)+'.');
+  if(G.phase==='debt'&&p.cash>=0){G.phase='end';G.message='Debt cleared.'}done()}
+function canUpgrade(pi,n){const s=spaces[n],o=G.props[n];return G.phase==='end'&&pi===G.turn&&o&&o.o===pi&&s.kind==='property'&&groupComplete(pi,s.group)&&o.h<3&&G.players[pi].cash>=Math.round(s.price/2)}
+function upgrade(n){if(!canUpgrade(G.turn,n))return;const s=spaces[n],cost=Math.round(s.price/2);G.props[n].h++;current().cash-=cost;log(current().name+' upgraded '+s.name+' for '+money(cost)+'.');done()}
+function eliminate(){const i=G.turn,p=current();p.out=true;owned(i).forEach(n=>delete G.props[n]);log(p.name+' is bankrupt. Properties return to the bank.');
+  const alive=G.players.filter(x=>!x.out);if(alive.length===1){G.phase='over';G.winner=G.players.indexOf(alive[0]);G.message=alive[0].name+' wins Block Baron!';log(G.message);return done()}
+  G.turn=nextAlive(G.turn);G.phase='roll';G.dice=[null,null];G.message=current().name+', roll the dice.';done()}
+// Bots
+function scheduleBot(){clearTimeout(botT);if(!G||!Net.isHost||busy||!['roll','buy','end','debt'].includes(G.phase)||!current().bot)return;botT=setTimeout(botAct,850)}
+function botAct(){const p=current();if(!p.bot||busy)return;
+  if(G.phase==='roll')return roll();
+  if(G.phase==='buy'){const s=spaces[p.pos];return p.cash-s.price>=200?buy():passBuy()}
+  if(G.phase==='debt'){const n=owned(G.turn).sort((a,b)=>spaces[a].price-spaces[b].price)[0];return n!==undefined?sell(n):eliminate()}
+  if(G.phase==='end'){const n=owned(G.turn).find(k=>canUpgrade(G.turn,k)&&p.cash-Math.round(spaces[k].price/2)>=400);if(n!==undefined)return upgrade(n);return endTurn()}}
+function onAction(seat,a){
+  if(!G||seat<0)return;
+  if(a.a==='again'&&G.phase==='over'&&Net.isHost)return start(G.players);
+  if(seat!==G.turn||G.players[seat].bot||busy)return;
+  switch(a.a){case 'roll':return roll();case 'buy':return buy();case 'pass':return passBuy();case 'end':return endTurn();
+    case 'sell':return sell(+a.i);case 'upgrade':return upgrade(+a.i);case 'bankrupt':if(G.phase==='debt')eliminate();return}
+}
+// UI
+// Sounds: compare a summary of the state with the last render and play what changed.
+function sfx(){if(!G)return;const me=Net.mySeat(),P=Object.values(G.props);
+  SFX.diff('bb',{roll:G.rollN||0,pos:G.players.map(p=>p.pos).join(),nOwn:P.length,h:P.reduce((a,p)=>a+(p.h||0),0),cash:me>=0?G.players[me].cash:0,jail:G.players.map(p=>p.jail>0?1:0).join(''),turn:G.turn,phase:G.phase},(a,b)=>{
+    if(b.roll!==a.roll)SFX.play('dice');
+    if(b.pos!==a.pos)SFX.play('step',{gap:40});
+    if(b.nOwn>a.nOwn)SFX.play('buy');else if(b.h>a.h)SFX.play('build');else if(me>=0&&b.cash!==a.cash)SFX.play(b.cash>a.cash?'coin':'pay');
+    if([...b.jail].some((x,i)=>x==='1'&&a.jail[i]!=='1'))SFX.play('jail');
+    if(b.turn!==a.turn&&b.turn===me&&b.phase!=='over')SFX.play('turn');
+    if(b.phase==='over'&&a.phase!=='over')SFX.play(G.winner===me?'win':'lose')})}
+function render(){sfx();
+  if(!G)return;const me=Net.mySeat(),board=$('board');let html='';
+  if(!$('bbTiles')){board.innerHTML='<div id="bbTiles" style="display:contents"></div><div class="center"><div class="emblem">♛</div><h1>BLOCK<br>BARON</h1><p>Buy the block. Own the board.</p><div id="bbDice"></div></div>';$('bbDice').append(dice3.el)}
+  spaces.forEach((s,i)=>{const[r,c]=coords[i],o=G.props[i];
+    html+=`<div class="tile${i%8===0?' corner':''}" style="grid-row:${r+1};grid-column:${c+1};--tile-color:${s.group!==undefined?colors[s.group]:s.kind==='chance'?'#dfbd68':'#aabfbb'};${o?'--owner:'+playerColors[o.o]:''}" title="${esc(s.name)}${s.price?' · '+money(s.price):''}${o?' · Owned by '+esc(G.players[o.o].name):''}"><div class="stripe"></div>${s.icon?'<div class="icon">'+s.icon+'</div>':''}<div class="name">${s.name}</div>${s.price?'<div class="price">'+money(s.price)+'</div>':''}${o&&o.h?'<div class="houses">'+'◆'.repeat(o.h)+'</div>':''}<div class="tokens">${G.players.map((p,j)=>!p.out&&p.pos===i?'<span class="token" style="background:'+playerColors[j]+'" title="'+esc(p.name)+'">'+avatars[j]+'</span>':'').join('')}</div>${o?'<div class="owner-icon" title="Owned by '+esc(G.players[o.o].name)+'">'+avatars[o.o]+'</div><div class="owner"></div>':''}</div>`});
+  $('bbTiles').innerHTML=html;
+  if((G.rollN||0)!==lastRoll){const first=lastRoll===0&&G.rollN>1;lastRoll=G.rollN||0;if(G.dice[0])first?dice3.set(G.dice):dice3.roll(G.dice)}
+  $('players').innerHTML=G.players.map((p,i)=>`<div class="player ${i===G.turn?'active ':''}${p.out?'out':''}"><span class="dot" style="background:${playerColors[i]}"></span><span class="info"><strong>${esc(p.name)}${p.bot?' 🤖':''}${i===me?' (you)':''}</strong><small>${owned(i).length} properties${p.jail?' · In jail':''}</small></span><span class="cash">${p.out?'OUT':money(p.cash)}</span></div>`).join('');
+  const mine=me===G.turn&&!current().bot&&G.phase!=='over';
+  $('turnEyebrow').textContent=mine?'Your turn':'Turn';
+  $('turnTitle').innerHTML=G.phase==='over'?'Game over':esc(current().name)+(mine?'<span class="turnflag">YOU</span>':'');
+  $('message').textContent=G.message;
+  const a=$('actions');a.innerHTML='';
+  const btn=(label,act,cls='secondary',disabled=false)=>{const b=document.createElement('button');b.textContent=label;b.className=cls;b.disabled=disabled;b.onclick=act;a.append(b)};
+  if(mine&&!busy){
+    if(G.phase==='roll')btn('Roll dice',()=>Net.act({a:'roll'}),'primary wide');
+    if(G.phase==='buy'){const s=spaces[current().pos];btn('Buy '+money(s.price),()=>Net.act({a:'buy'}),'primary',current().cash<s.price);btn('Pass',()=>Net.act({a:'pass'}))}
+    if(G.phase==='end')btn('End turn',()=>Net.act({a:'end'}),'primary wide');
+    if(G.phase==='debt')btn('Declare bankruptcy',()=>{if(confirm('Declare bankruptcy? Your properties return to the bank.'))Net.act({a:'bankrupt'})},'danger wide');
+  }
+  if(me>=0&&G.phase!=='over')btn('My properties',showManage,'secondary wide');
+  $('feed').innerHTML=G.log.map(x=>'<div>'+esc(x)+'</div>').join('');
+  if(manageOpen)showManage();
+  if(G.phase==='over'&&!shownOver){shownOver=true;manageOpen=false;const w=G.players[G.winner];modal(`<h2>${esc(w.name)} wins!</h2><p>Last baron standing.</p>${Net.isHost?'<button class="primary" id="again" style="width:100%">Play again</button>':'<p>Waiting for the host…</p>'}<a class="ghost" href="/" style="display:block;text-align:center;margin-top:8px;text-decoration:none">Back to menu</a>`);const ag=$('again');if(ag)ag.onclick=()=>{closeModal();Net.act({a:'again'})}}
+  if(G.phase!=='over'&&shownOver){shownOver=false;closeModal()}
+  Net.sync();
+}
+function showManage(){
+  const me=Net.mySeat();if(me<0)return;manageOpen=true;const p=G.players[me],items=owned(me),myTurn=me===G.turn&&!busy;
+  const m=modal(`<h2>Your properties</h2><p>Cash: <b>${money(p.cash)}</b>. Sell to the bank for half the purchase price plus half your upgrade costs. Own every property in a color set to upgrade.${myTurn?'':' You can sell or upgrade on your turn.'}</p><div id="manageList"></div><button class="ghost" style="width:100%;margin-top:18px" id="closeManage">Close</button>`);
+  $('closeManage').onclick=()=>{manageOpen=false;closeModal()};
+  const list=$('manageList');if(!items.length){list.innerHTML='<p>No properties owned yet.</p>';return}
+  items.forEach(n=>{const s=spaces[n],cost=Math.round(s.price/2),row=document.createElement('div');row.style.cssText='border-top:1px solid #c4c5bb;padding:12px 0';
+    row.innerHTML=`<strong>${esc(s.name)}</strong> · ${G.props[n].h||0} upgrades · rent ${money(rent(n))}<div class="row" style="margin-top:8px"><button class="ghost sell"${myTurn?'':' disabled'}>Sell ${money(sellValue(n))}</button><button class="ghost upgrade"${canUpgrade(me,n)&&!busy?'':' disabled'}>Upgrade ${money(cost)}</button></div>`;
+    row.querySelector('.sell').onclick=()=>Net.act({a:'sell',i:n});row.querySelector('.upgrade').onclick=()=>Net.act({a:'upgrade',i:n});list.append(row)});
+}
+Net.init({game:'block-baron',title:'Block Baron',min:2,max:4,bots:true,colors:playerColors,
+  onStart:players=>start(players),onAction,getState:()=>G,
+  onState:s=>{G=s;render()},
+  onResume:s=>{G=s;busy=false;shownOver=false;if(G.phase==='moving')land();else done()}});
+</script></body></html>

@@ -1,0 +1,166 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Game Night Arcade</title><meta name="description" content="Log in with Discord, start a room and share the code with friends."><link rel="icon" type="image/svg+xml" href="logo.svg"><link rel="stylesheet" href="games/common.css"><style>
+/* ---- Hero ---- */
+.hero{position:relative;isolation:isolate;text-align:center;padding:46px 16px 10px;overflow:hidden}
+.floaters{position:absolute;inset:0;pointer-events:none;z-index:-1}
+.floaters span{position:absolute;font-size:2.4rem;opacity:.22;filter:drop-shadow(0 6px 10px #0008);animation:floaty 9s ease-in-out infinite}
+@keyframes floaty{50%{transform:translateY(-18px) rotate(10deg)}}
+@media (prefers-reduced-motion:reduce){.floaters span{animation:none}}
+.logoBig{width:112px;height:112px;filter:drop-shadow(0 12px 30px #ec489977);animation:bob 4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px) rotate(-3deg)}}
+.hero h1{margin:14px 0 0;font-size:clamp(2.3rem,6.4vw,4.4rem);letter-spacing:-.05em;line-height:.95;font-weight:900}
+.hero h1 span{background:linear-gradient(90deg,#ffd36b,#ff7ab6,#a78bfa,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent;background-size:200% 100%;animation:shine 6s linear infinite}
+@keyframes shine{to{background-position:200% 0}}
+.hero p.tag{color:#c9c2dc;font-size:1.05rem;margin:14px auto 0;max-width:560px}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:16px 0 0}
+.chips span{font-size:.8rem;font-weight:800;padding:6px 12px;border-radius:999px;background:#ffffff0d;border:1px solid #ffffff1a;color:#e6e0f5}
+/* ---- Join box ---- */
+.joinbox{display:flex;gap:6px;justify-content:center;margin:22px auto 0;max-width:440px;padding:6px;border-radius:16px;background:#ffffff0d;border:1px solid #ffffff1f;box-shadow:0 10px 30px #0005}
+.joinbox input{flex:1;min-width:0;background:transparent;border:0;padding:10px 14px;color:var(--text);text-transform:uppercase;letter-spacing:.2em;font-weight:900;font-size:1rem;outline:none}
+.joinbox input::placeholder{color:#8a82a8;letter-spacing:.12em}
+.joinbox button{border-radius:11px}
+/* ---- Layout ---- */
+.home{max-width:1320px;margin:0 auto;padding:18px 16px 60px;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;align-items:start}
+@media (max-width:1060px){.home{grid-template-columns:1fr}.home>aside{order:-1}}
+.toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.filters{display:flex;gap:6px;flex-wrap:wrap;padding:5px;border-radius:999px;background:#ffffff0a;border:1px solid #ffffff14}
+.filters button{border:0;background:transparent;color:#cfc8e3;padding:7px 14px;border-radius:999px;font-weight:800;font-size:.88rem}
+.filters button.on{background:linear-gradient(180deg,#ffd27a,#f5a524);color:var(--accent-ink);box-shadow:0 4px 12px #f5a52444}
+.search{display:flex;align-items:center;gap:8px;background:#ffffff0a;border:1px solid #ffffff1a;border-radius:999px;padding:0 14px}
+.search input{background:transparent;border:0;outline:none;color:var(--text);padding:9px 0;width:180px}
+/* ---- Game cards ---- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.game{position:relative;display:flex;flex-direction:column;text-decoration:none;color:var(--text);background:linear-gradient(170deg,#241e40,#1a1630);border:1px solid #3a3160;border-radius:20px;overflow:hidden;transition:transform .18s,box-shadow .18s,border-color .18s;min-height:300px}
+.game:hover,.game:focus-visible{transform:translateY(-6px);border-color:var(--c);box-shadow:0 18px 44px #000a,0 0 0 1px var(--c),0 0 40px color-mix(in srgb,var(--c) 35%,transparent);outline:none}
+.game.feat{grid-column:span 2}@media (max-width:560px){.game.feat{grid-column:auto}}
+.art{position:relative;height:138px;overflow:hidden;background:radial-gradient(circle at 30% 20%,#fff3 0 12%,#0000 40%),linear-gradient(135deg,var(--g1),var(--g2))}
+.game.feat .art{height:170px}
+.art::before{content:"";position:absolute;inset:0;background:radial-gradient(#ffffff26 1.2px,#0000 1.6px) 0 0/16px 16px;opacity:.6}
+.art::after{content:"";position:absolute;left:0;right:0;bottom:0;height:50%;background:linear-gradient(#0000,#1a163088)}
+.art .m{position:absolute;left:50%;top:50%;font-size:4.2rem;transform:translate(-50%,-50%) rotate(-6deg);filter:drop-shadow(0 10px 14px #0007);transition:transform .25s;z-index:1}
+.game.feat .art .m{font-size:5.4rem}
+.art .d1,.art .d2{position:absolute;font-size:2rem;filter:drop-shadow(0 6px 8px #0006);opacity:.9;transition:transform .3s}
+.art .d1{left:14%;top:18%;transform:rotate(-18deg)}.art .d2{right:12%;bottom:16%;transform:rotate(14deg);z-index:1}
+.game:hover .art .m{transform:translate(-50%,-54%) rotate(4deg) scale(1.1)}.game:hover .art .d1{transform:rotate(-30deg) translateY(-6px)}.game:hover .art .d2{transform:rotate(26deg) translateY(-4px)}
+.badge{position:absolute;left:12px;top:12px;z-index:2;font-size:.68rem;font-weight:900;letter-spacing:.08em;padding:4px 9px;border-radius:999px;background:#0008;color:#fff;border:1px solid #ffffff33;backdrop-filter:blur(4px)}
+.gbody{display:flex;flex-direction:column;gap:8px;padding:14px 16px 16px;flex:1}
+.gbody h2{margin:0;font-size:1.25rem;letter-spacing:-.03em}
+.gbody p{margin:0;color:#c9c2dc;line-height:1.45;font-size:.88rem;flex:1}
+.meta{display:flex;gap:6px;flex-wrap:wrap}
+.meta span{font-size:.7rem;font-weight:800;padding:4px 8px;border-radius:6px;background:#ffffff0f;color:#ddd6f0;border:1px solid #ffffff12}
+.play{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:4px;padding:10px;border-radius:12px;font-weight:900;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);transition:background .15s,color .15s}
+.game:hover .play{background:var(--c);color:#140f22}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:40px}
+/* ---- Login ---- */
+.login{max-width:440px;margin:26px auto 0;padding:22px;text-align:center;border-radius:20px;background:#ffffff0a;border:1px solid #ffffff1a;box-shadow:0 12px 40px #0006}
+.discord{display:inline-flex;align-items:center;gap:10px;background:#5865f2;color:#fff;border:0;border-radius:14px;padding:15px 24px;font-weight:900;font-size:1.05rem;text-decoration:none;box-shadow:0 8px 24px #5865f255;transition:transform .12s,background .12s}
+.discord:hover{background:#4752c4;transform:translateY(-2px)}.discord svg{width:26px;height:20px}
+.user{display:flex;align-items:center;gap:10px;font-weight:700}
+.dev{margin-top:20px;padding-top:16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.dev input{background:#120f20;border:1px solid #4a4166;border-radius:8px;padding:9px;color:var(--text)}
+.preview{max-width:1100px;margin:34px auto 60px;padding:0 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;opacity:.9}
+.preview div{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;border-radius:16px;background:linear-gradient(135deg,var(--g1),var(--g2));font-weight:900;font-size:.9rem;text-align:center;box-shadow:0 8px 24px #0006}
+.preview div span{font-size:2.2rem;filter:drop-shadow(0 6px 8px #0006)}
+/* ---- Friends sidebar ---- */
+.home>aside{position:sticky;top:12px}@media (max-width:1060px){.home>aside{position:static}}
+.fbox{background:linear-gradient(165deg,#241e40,#1a1630);border:1px solid #3a3160;border-radius:20px;padding:16px 18px;box-shadow:0 10px 30px #0005}
+.fhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fhead h2{margin:0;font-size:1.15rem;display:flex;align-items:center;gap:8px}
+.fcode{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.82rem;color:var(--muted)}
+.fcode b{font-size:1rem;letter-spacing:.15em;color:var(--accent);background:#120f20;border:1px dashed #5a507a;border-radius:8px;padding:4px 10px;cursor:pointer}
+.fadd{display:flex;gap:8px;margin-top:12px}
+.fadd input{flex:1;min-width:0;background:#120f20;border:1px solid #4a4166;border-radius:10px;padding:9px 12px;color:var(--text);text-transform:uppercase;letter-spacing:.12em;font-weight:800}
+.flist{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.fr{display:flex;align-items:center;gap:10px;background:#120f2099;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.fr .av{flex:none}.fr .who{flex:1;min-width:0}.fr .who b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fr small{color:var(--muted);font-size:.76rem}.fr small.on{color:#5fd39a}
+.fr button,.fr a{padding:6px 10px;font-size:.8rem}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#666;margin-right:5px}.dot.on{background:#5fd39a;box-shadow:0 0 8px #5fd39a}
+.fmsg{min-height:1.2em;font-size:.85rem;color:var(--muted);margin-top:6px}
+</style></head><body>
+<header class="top"><div class="brand"><img src="logo.svg" alt="" width="36" height="36" style="border-radius:10px;box-shadow:0 4px 14px #ec489955"> Game Night Arcade</div><div class="user" id="user"></div></header>
+<section class="hero"><div class="floaters" aria-hidden="true"><span style="left:6%;top:18%">🎲</span><span style="left:16%;top:62%;animation-delay:-2s">🃏</span><span style="right:8%;top:22%;animation-delay:-4s">🎱</span><span style="right:17%;top:66%;animation-delay:-1s">🎯</span><span style="left:30%;top:8%;animation-delay:-3s">⛳</span><span style="right:30%;top:6%;animation-delay:-5s">👑</span></div>
+<img class="logoBig" src="logo.svg" alt="">
+<h1>Game Night <span>Arcade</span></h1><p class="tag" id="tagline">Eleven multiplayer games in your browser. Start a room, share the code, and play together.</p>
+<div class="chips"><span>🎮 11 games</span><span>👥 Play with friends</span><span>🤖 Bots included</span><span>💬 Chat in every game</span></div>
+<div id="gate"></div></section>
+<div class="home" id="home" hidden><main><div class="toolbar"><div class="filters" role="group" aria-label="Filter games"><button class="on" data-f="all">All</button><button data-f="cards">Cards</button><button data-f="board">Board</button><button data-f="skill">Skill</button><button data-f="party">Party</button></div>
+<label class="search"><span aria-hidden="true">🔎</span><input id="q" placeholder="Search games" aria-label="Search games"></label></div>
+<div class="grid" id="grid"></div></main>
+<aside id="friends"></aside></div>
+<div class="preview" id="preview" hidden></div>
+<script>
+const GAMES=[
+ {id:'world-monopoly',name:'World Monopoly',icon:'🌍',art:['🌍','🏨','💰'],g1:'#11998e',g2:'#2b5876',c:'#2fb36b',tag:'board',players:'2–6 players',bots:true,feat:true,desc:'Buy cities around the world, build hotels, trade and bid at auctions. Pick a small, big or very big map, or the Lucky map. Full rules you can customize.'},
+ {id:'uno',name:'Uno',icon:'🟥',art:['🃏','🟥','🔄'],g1:'#ff512f',g2:'#f09819',c:'#ff9a5a',tag:'cards',players:'2–6 players',bots:true,desc:'Match colors and numbers, drop skips, reverses and +4s, and shout UNO before your last card.'},
+ {id:'ludo',name:'Ludo',icon:'🎲',art:['🎲','♟️','⭐'],g1:'#ee0979',g2:'#ff6a00',c:'#ef5b5b',tag:'board',players:'2–4 players',bots:true,desc:'Pick your color, race all four pawns home, and knock rivals back to start.'},
+ {id:'blackjack',name:'Blackjack',icon:'🃏',art:['🂡','🪙','💎'],g1:'#134e5e',g2:'#71b280',c:'#f8bd59',tag:'cards',players:'1–5 players',desc:'Beat the 3D dealer to 21. Hit, stand, double down or split pairs.'},
+ {id:'holdem',name:'Texas Hold\x27em',icon:'👑',art:['👑','♠️','🔥'],g1:'#4a00e0',g2:'#8e2de2',c:'#b04dff',tag:'cards',players:'2–8 players',bots:true,desc:'No-limit poker at a glowing fantasy table. Bluff, raise and go all in.'},
+ {id:'minigolf',name:'Minigolf',icon:'⛳',art:['⛳','🏌️','🧲'],g1:'#56ab2f',g2:'#1f9ec9',c:'#5fd39a',tag:'skill',players:'1–4 players',desc:'A 3D course with hills, water and a bridge. Grab power-ups to help yourself or sabotage rivals.'},
+ {id:'three-card',name:'Three Card Poker',icon:'♠️',art:['♠️','♥️','🪙'],g1:'#0f9b8e',g2:'#0a4f5c',c:'#3fd6c0',tag:'cards',players:'1–4 players',desc:'Ante up, add a Pair Plus bet, then play or fold against the dealer.'},
+ {id:'eight-ball',name:'8 Ball Pool',icon:'🎱',art:['🎱','🟡','🔴'],g1:'#1d976c',g2:'#093028',c:'#4fb3ff',tag:'skill',players:'2 players',desc:'Claim solids or stripes, clear your group, then sink the 8 to win.'},
+ {id:'draw-guess',name:'Draw & Guess',icon:'✏️',art:['🎨','✏️','💡'],g1:'#f857a6',g2:'#ff5858',c:'#ff7eb6',tag:'party',players:'2–8 players',desc:'One player draws a secret word while everyone races to guess it.'},
+ {id:'darts',name:'Darts',icon:'🎯',art:['🎯','🍺','🏆'],g1:'#232526',g2:'#b21f1f',c:'#ff8a5c',tag:'skill',players:'1–4 players',desc:'Play 301 or 501 in the pub. Steady your wobbling aim and check out on exactly zero.'},
+ {id:'block-baron',name:'Block Baron',icon:'⌂',art:['🏙️','👑','🔑'],g1:'#f7971e',g2:'#8e44ad',c:'#e8c46a',tag:'board',players:'2–4 players',bots:true,desc:'Buy blocks, collect rent and upgrade your color sets. Last baron standing wins.'}
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Game cards with a colorful art header; filter by type or search by name.
+let filt='all';
+function render(){const g=$('grid'),q=($('q').value||'').trim().toLowerCase();
+  const list=GAMES.filter(x=>(filt==='all'||x.tag===filt)&&(!q||x.name.toLowerCase().includes(q)||x.desc.toLowerCase().includes(q)));
+  g.innerHTML=list.length?list.map(x=>`<a class="game${x.feat&&filt==='all'&&!q?' feat':''}" href="games/${x.id}.html" style="--c:${x.c};--g1:${x.g1};--g2:${x.g2}">
+    <div class="art" aria-hidden="true">${x.feat&&filt==='all'&&!q?'<span class="badge">⭐ FEATURED</span>':''}<span class="d1">${x.art[1]}</span><span class="m">${x.art[0]}</span><span class="d2">${x.art[2]}</span></div>
+    <div class="gbody"><h2>${x.name}</h2><p>${x.desc}</p><div class="meta"><span>👥 ${x.players}</span><span>${x.tag}</span>${x.bots?'<span>🤖 bots</span>':''}</div><span class="play">Play →</span></div></a>`).join(''):'<p class="empty">No games match that search.</p>'}
+document.querySelectorAll('.filters button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.filters button').forEach(x=>x.classList.toggle('on',x===b));filt=b.dataset.f;render()});
+$('q').oninput=render;render();
+
+const next=new URLSearchParams(location.search).get('next');
+const safeNext=next&&next.startsWith('/')&&!next.startsWith('//')?next:null;
+const DISCORD_LOGO='<svg viewBox="0 0 71 55" aria-hidden="true"><path fill="currentColor" d="M60.1 4.9A58.5 58.5 0 0 0 45.6.4a40 40 0 0 0-1.8 3.7 54 54 0 0 0-16.2 0A38 38 0 0 0 25.7.4 58.4 58.4 0 0 0 11.2 4.9C2 18.6-.5 32 .7 45.2a58.8 58.8 0 0 0 17.9 9 43 43 0 0 0 3.8-6.2 38 38 0 0 1-6-2.9l1.5-1.1a42 42 0 0 0 35.9 0l1.5 1.1a38 38 0 0 1-6 2.9 43 43 0 0 0 3.8 6.2 58.6 58.6 0 0 0 17.9-9c1.4-15.3-2.4-28.6-10.9-40.3ZM23.7 37.1c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2 6.5 3.3 6.4 7.2c0 4-2.8 7.2-6.4 7.2Zm23.6 0c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2 6.5 3.3 6.4 7.2c0 4-2.8 7.2-6.4 7.2Z"/></svg>';
+
+function showLoggedIn(u){
+  if(safeNext){location.replace(safeNext);return}
+  $('user').innerHTML=(u.avatar?`<img class="av" src="${esc(u.avatar)}" alt="">`:`<span class="av">${esc(u.name[0])}</span>`)+`<span>${esc(u.name)}</span><a class="ghost" href="/auth/logout">Log out</a>`;
+  $('gate').innerHTML='<div class="joinbox"><input id="code" maxlength="6" placeholder="ROOM CODE" aria-label="Room code" autocomplete="off"><button class="primary" id="join">Join game</button></div><p class="muted" id="joinMsg" style="font-size:.9rem;min-height:1.2em;margin:8px 0 0"></p>';
+  $('home').hidden=false;
+  const join=async()=>{const c=$('code').value.trim().toUpperCase(),m=$('joinMsg');if(c.length<4){m.textContent='Enter the 6-letter code your friend shared.';return}
+    const res=await fetch('/api/room/'+encodeURIComponent(c));if(!res.ok){const j=await res.json().catch(()=>({}));m.textContent=res.status===403?j.error:'No room with that code. Check it and try again.';return}
+    const room=await res.json();location.href='games/'+room.game+'.html?room='+room.code};
+  $('join').onclick=join;$('code').onkeydown=e=>{if(e.key==='Enter')join()};
+  loadFriends();setInterval(()=>{if(!document.hidden)loadFriends()},8000);
+}
+// ---- Friends: add by friend code, accept requests, see what friends are playing and join them ----
+const TITLE=Object.fromEntries(GAMES.map(g=>[g.id,g.name]));
+const avHTML=u=>u.avatar?`<img class="av" src="${esc(u.avatar)}" alt="">`:`<span class="av">${esc((u.name||"?")[0].toUpperCase())}</span>`;
+let fmsg='';
+async function friendPost(action,body){const r=await fetch('/api/friends/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));fmsg=j.msg||j.error||'';await loadFriends()}
+async function loadFriends(){
+  const r=await fetch('/api/friends');if(!r.ok)return;const F=await r.json(),box=$('friends');box.hidden=false;
+  const typed=$('fcodeIn')?$('fcodeIn').value:'',focused=document.activeElement&&document.activeElement.id==='fcodeIn';
+  const row=f=>{const rm=f.room;let status=f.online?(rm?`Playing ${esc(TITLE[rm.game]||rm.game)}${rm.started?'':' (in lobby)'} · ${rm.players} online`:'Online'):'Offline';
+    return `<div class="fr">${avHTML(f)}<div class="who"><b>${esc(f.name)}</b><small class="${f.online?'on':''}"><span class="dot${f.online?' on':''}"></span>${status}${rm&&rm.friendsOnly?' · 🔒 friends only':''}${rm&&rm.private?' · 🔒 private room':''}</small></div>${rm&&!rm.private?`<a class="primary" href="games/${esc(rm.game)}.html?room=${esc(rm.code)}">Join</a>`:''}<button class="ghost" data-rm="${esc(f.id)}" title="Remove friend" aria-label="Remove ${esc(f.name)}">✕</button></div>`};
+  box.innerHTML=`<div class="fbox"><div class="fhead"><h2>👥 Friends</h2><div class="fcode">Your friend code <b id="myCode" title="Copy">${esc(F.code)}</b></div></div>
+    <div class="fadd"><input id="fcodeIn" maxlength="6" placeholder="FRIEND CODE" aria-label="Friend code" autocomplete="off"><button class="secondary" id="fAdd">Add friend</button></div>
+    <div class="fmsg" id="fmsg">${esc(fmsg)}</div>
+    ${F.incoming.length?`<div class="eyebrow" style="margin-top:10px">Friend requests</div><div class="flist">${F.incoming.map(u=>`<div class="fr">${avHTML(u)}<div class="who"><b>${esc(u.name)}</b><small>wants to be friends</small></div><button class="primary" data-acc="${esc(u.id)}">Accept</button><button class="ghost" data-dec="${esc(u.id)}">Decline</button></div>`).join('')}</div>`:''}
+    <div class="flist">${F.friends.length?F.friends.map(row).join(''):'<p class="muted" style="margin:4px 0">No friends yet. Share your code, or add someone from a game lobby.</p>'}</div>
+    ${F.outgoing.length?`<p class="muted" style="font-size:.82rem;margin:10px 0 0">Waiting for: ${F.outgoing.map(u=>esc(u.name)).join(', ')}</p>`:''}</div>`;
+  const inp=$('fcodeIn');inp.value=typed;if(focused)inp.focus();
+  const add=()=>{const c=inp.value.trim().toUpperCase();if(c.length<4){fmsg='Enter your friend\x27s 6-letter code.';$('fmsg').textContent=fmsg;return}inp.value='';friendPost('add',{code:c})};
+  $('fAdd').onclick=add;inp.onkeydown=e=>{if(e.key==='Enter')add()};
+  $('myCode').onclick=()=>navigator.clipboard?.writeText(F.code).then(()=>{fmsg='Friend code copied.';$('fmsg').textContent=fmsg});
+  box.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>friendPost('accept',{id:b.dataset.acc}));
+  box.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>friendPost('decline',{id:b.dataset.dec}));
+  box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{if(confirm('Remove this friend?'))friendPost('remove',{id:b.dataset.rm})});
+}
+function showLogin(info){
+
+  const nx=encodeURIComponent(safeNext||'/');
+  let html=info.discord?`<a class="discord" href="/auth/discord?next=${nx}">${DISCORD_LOGO} Log in with Discord</a>`:'<div class="panel"><b>Discord login isn\'t set up yet.</b><p class="muted">The server owner needs to add a Discord app ID and secret to <code>.env</code>. See README.md.</p></div>';
+  if(info.devLogin)html+=`<form class="dev" action="/auth/dev"><span class="muted" style="width:100%">Test login (DEV_LOGIN is on)</span><input name="name" placeholder="Any name" required maxlength="24" aria-label="Test name"><input type="hidden" name="next" value="${esc(safeNext||'/')}"><button class="secondary">Log in</button></form>`;
+  $('gate').innerHTML=`<div class="login"><p style="margin:0 0 14px;font-weight:700">Sign in to create or join a game</p>${html}</div>`;
+  const pv=$('preview');pv.hidden=false;pv.innerHTML=GAMES.map(x=>`<div style="--g1:${x.g1};--g2:${x.g2}"><span>${x.art[0]}</span>${x.name}</div>`).join('');
+}
+fetch('/api/me').then(async r=>{const j=await r.json().catch(()=>({}));if(r.ok)showLoggedIn(j.user);else showLogin(j)})
+  .catch(()=>{$('gate').innerHTML='<p class="msg">Can\'t reach the server. Start it with <code>npm start</code>.</p>'});
+</script></body></html>
