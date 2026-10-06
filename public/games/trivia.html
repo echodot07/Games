@@ -1,0 +1,99 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trivia</title><link rel="stylesheet" href="common.css"><style>
+body::before{display:none}
+body{background:radial-gradient(ellipse 80% 60% at 20% -10%,#4a1fb8 0%,#0000 60%),radial-gradient(ellipse 70% 60% at 90% 110%,#b8306e 0%,#0000 60%),#120a2a}
+main.wrap{max-width:1250px;padding-top:10px;padding-bottom:6px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:1fr;gap:12px}}
+.stage{display:flex;flex-direction:column;gap:14px;min-height:min(560px,calc(var(--avH) - 30px))}
+.qtop{display:flex;align-items:center;gap:12px}
+.qnum{font-weight:900;color:#d9ccff}.cat{padding:4px 12px;border-radius:999px;background:#ffffff1a;font-weight:800;font-size:.85rem}
+.timer{margin-left:auto;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--tc,#5fd39a) calc(var(--p)*1%),#ffffff1c 0);flex:none}
+.timer b{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#1a1036;font-size:1.25rem;font-weight:900}
+.timer.low{--tc:#ff5a6a;animation:tk .5s ease-in-out infinite alternate}@keyframes tk{to{transform:scale(1.08)}}
+.qcard{background:#fff;color:#1a1036;border-radius:22px;padding:clamp(18px,3vw,34px);font-size:clamp(1.15rem,2.6vw,1.8rem);font-weight:900;text-align:center;box-shadow:0 18px 50px #000a;line-height:1.3}.qcard.anim{animation:qIn .35s ease-out}
+@keyframes qIn{from{transform:translateY(12px) scale(.97);opacity:0}}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:620px){.opts{grid-template-columns:1fr}}
+.opt{position:relative;display:flex;align-items:center;gap:12px;min-height:84px;padding:14px 16px;border:0;border-radius:16px;color:#fff;font-weight:900;font-size:clamp(.95rem,1.8vw,1.15rem);text-align:left;cursor:pointer;box-shadow:0 6px 0 #0006;transition:transform .1s,filter .15s,opacity .2s}
+.opt:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.1)}.opt:active:not(:disabled){transform:translateY(3px);box-shadow:0 3px 0 #0006}
+.opt .sh{width:34px;height:34px;flex:none;display:grid;place-items:center;font-size:1.3rem}
+.o0{background:#e5484d}.o1{background:#2f7fe0}.o2{background:#d9a400}.o3{background:#26a65b}
+.opt:disabled{cursor:default;color:#fff;opacity:1}
+.opt.mine{outline:4px solid #fff;outline-offset:2px}
+.opt.dim{opacity:.35}.opt.right{outline:4px solid #fff;animation:right .6s ease-out}@keyframes right{30%{transform:scale(1.04)}}
+.opt .who{position:absolute;right:10px;bottom:8px;display:flex;gap:3px}.opt .who i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:.65rem;border:2px solid #fff;color:#fff}
+.opt .tick{margin-left:auto;font-size:1.4rem}
+.status{text-align:center;font-weight:800;color:#e9e2ff;min-height:1.5em}
+.gain{text-align:center;font-size:1.6rem;font-weight:900;animation:qIn .4s ease-out}.gain.ok{color:#5fd39a}.gain.no{color:#ff8a8a}
+.big{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
+.big h2{font-size:clamp(1.6rem,4vw,2.6rem);margin:0}.count{font-size:4rem;font-weight:900;animation:qIn .4s ease-out}
+.board .row2{display:flex;align-items:center;gap:8px;padding:8px;border-radius:10px;background:#ffffff0a;margin-top:6px}
+.board .rk{width:24px;text-align:center;font-weight:900}.dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:.72rem;color:#fff;flex:none}
+.board .nm{flex:1;min-width:0;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.board b{color:var(--accent)}.board .ans{font-size:.8rem}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:10px 0}
+.podium div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:110px;border-radius:12px 12px 0 0;background:linear-gradient(#ffffff26,#ffffff0a);padding:10px 6px;font-weight:900}
+.podium div em{font-style:normal;font-size:2rem}.podium small{color:var(--accent)}
+</style></head><body>
+<header class="top"><div class="brand"><i>🧠</i> Trivia</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
+<main class="wrap"><div class="layout"><div class="stage" id="stage"></div>
+<aside><section class="panel board"><div class="eyebrow">Scores</div><div id="board"></div></section></aside></div></main>
+<script src="common.js"></script><script src="net.js"></script><script src="trivia-questions.js"></script><script>
+const SHAPES=['▲','◆','●','■'],PC=['#ef5b5b','#4fb3ff','#5fd39a','#f8bd59','#c38bff','#ff9a5a','#5de0e6','#ff7eb6','#a3e635','#f472b6','#60a5fa','#facc15'];
+const CATS=[...new Set(TRIVIA.map(q=>q[0]))];
+let S=null,tick=null,animQ=-2;
+// ---- Host game logic: ready countdown → question → reveal → … → podium ----
+function start(players,o){o=o||{};const n=[5,10,15,20].includes(+o.count)?+o.count:10,sec=[10,15,20,30].includes(+o.time)?+o.time:15,cat=CATS.includes(o.cat)?o.cat:'all';
+  const pool=shuffle(TRIVIA.map((_,i)=>i).filter(i=>cat==='all'||TRIVIA[i][0]===cat));
+  S={players:players.map((p,i)=>({name:p.name,uid:p.uid,bot:p.bot,color:PC[i%PC.length],score:0,streak:0,ans:null,at:0,gain:0})),order:pool.slice(0,Math.min(n,pool.length)),qi:-1,total:Math.min(n,pool.length),sec,cat,phase:'ready',left:3,q:null,opts:{count:n,time:sec,cat}};
+  clearInterval(tick);tick=setInterval(step,250);S.until=Date.now()+3000;render()}
+function ask(){S.qi++;const t=TRIVIA[S.order[S.qi]],opts=shuffle([2,3,4,5].map(k=>t[k]));S.q={cat:t[0],text:t[1],opts,correct:opts.indexOf(t[2])};
+  S.players.forEach(p=>{p.ans=null;p.at=0;p.gain=0});S.phase='question';S.until=Date.now()+S.sec*1000;S.left=S.sec;
+  S.players.forEach((p,i)=>{if(p.bot)p.botAt=Date.now()+1500+Math.random()*(S.sec*1000-2500)});render()}
+function reveal(){S.phase='reveal';S.players.forEach(p=>{if(p.ans===S.q.correct){const frac=Math.max(0,(S.until-p.at)/(S.sec*1000));p.streak++;p.gain=Math.round(500+500*frac)+Math.min(300,(p.streak-1)*100);p.score+=p.gain}else{p.streak=0;p.gain=0}});
+  S.until=Date.now()+5000;render()}
+function step(){if(!S||!Net.isHost)return;const now=Date.now();
+  if(S.phase==='question'){S.players.forEach(p=>{if(p.bot&&p.ans==null&&now>=p.botAt){p.ans=Math.random()<.6?S.q.correct:Math.random()*4|0;p.at=now}});
+    const left=Math.max(0,Math.ceil((S.until-now)/1000));if(left!==S.left){S.left=left;render()}
+    if(now>=S.until||S.players.every(p=>p.ans!=null))return reveal()}
+  else if(S.phase==='ready'){const left=Math.max(0,Math.ceil((S.until-now)/1000));if(left!==S.left){S.left=left;render()}if(now>=S.until)ask()}
+  else if(S.phase==='reveal'&&now>=S.until){if(S.qi+1>=S.total){S.phase='over';const m=Math.max(...S.players.map(p=>p.score));S.winners=S.players.map((p,i)=>p.score===m&&m>0?i:-1).filter(i=>i>=0);clearInterval(tick);render()}else ask()}}
+function onAction(seat,a){if(!S)return;
+  if(a.a==='again'&&S.phase==='over'&&Net.isHost)return start(S.players,S.opts);
+  if(a.a==='ans'&&seat>=0&&S.phase==='question'){const p=S.players[seat],i=+a.i;if(p.ans!=null||!(i>=0&&i<4))return;p.ans=i;p.at=Date.now();render();if(S.players.every(q=>q.ans!=null))reveal()}}
+// ---- UI ----
+function sfx(){if(!S)return;const me=Net.mySeat(),p=S.players[me];SFX.diff('tv',{ph:S.phase,qi:S.qi,left:S.left,n:S.players.filter(q=>q.ans!=null).length},(a,b)=>{
+  if(b.ph==='question'&&(a.ph!=='question'||a.qi!==b.qi))SFX.play('card');
+  else if(b.ph==='question'&&b.left!==a.left&&b.left<=5&&b.left>0)SFX.play('tick');
+  else if(b.ph==='ready'&&b.left!==a.left)SFX.play('tick');
+  if(b.ph==='question'&&b.n>a.n)SFX.play('pop');
+  if(b.ph==='reveal'&&a.ph!=='reveal')SFX.play(p&&p.gain?'correct':'error');
+  if(b.ph==='over'&&a.ph!=='over')SFX.play((S.winners||[]).includes(me)?'win':'jackpot')})}
+const dot=q=>`<span class="dot" style="background:${q.color}">${esc((q.name||'?')[0].toUpperCase())}</span>`;
+function render(){if(!S)return;sfx();const me=Net.mySeat(),p=S.players[me];let h='';
+  if(S.phase==='ready')h=`<div class="big"><h2>🧠 Get ready!</h2><p class="muted">${S.total} questions · ${S.sec} seconds each${S.cat!=='all'?' · '+esc(S.cat):''}<br>Faster correct answers score more. Streaks earn bonus points.</p><div class="count">${S.left}</div></div>`;
+  else if(S.phase==='over'){const top=[...S.players.map((q,i)=>({q,i}))].sort((a,b)=>b.q.score-a.q.score);
+    h=`<div class="big"><h2>🏆 ${S.winners&&S.winners.length?S.winners.map(i=>esc(S.players[i].name)).join(' & ')+' win'+(S.winners.length>1?'':'s')+'!':'Game over'}</h2>
+      <div class="podium">${[1,0,2].filter(k=>top[k]).map(k=>`<div style="height:${[150,110,80][k]}px"><em>${['🥇','🥈','🥉'][k]}</em>${dot(top[k].q)}<span>${esc(top[k].q.name)}</span><small>${top[k].q.score.toLocaleString()}</small></div>`).join('')}</div>
+      ${Net.isHost?'<button class="primary" id="again">🔁 Play again</button>':'<p class="muted">Waiting for the host to start another round…</p>'}</div>`}
+  else{const q=S.q,rev=S.phase==='reveal',mineA=p?p.ans:null,answered=S.players.filter(x=>x.ans!=null).length;
+    h=`<div class="qtop"><span class="qnum">Question ${S.qi+1} of ${S.total}</span><span class="cat">${esc(q.cat)}</span>${rev?'':`<div class="timer${S.left<=5?' low':''}" style="--p:${Math.round(S.left/S.sec*100)}"><b>${S.left}</b></div>`}</div>
+      <div class="qcard${animQ!==S.qi?' anim':''}">${esc(q.text)}</div>
+      <div class="opts">${q.opts.map((o,i)=>{const pickers=rev?S.players.filter(x=>x.ans===i):[];return `<button class="opt o${i}${mineA===i?' mine':''}${rev?(i===q.correct?' right':' dim'):''}" data-i="${i}"${mineA!=null||rev||!p?' disabled':''}><span class="sh">${SHAPES[i]}</span><span>${esc(o)}</span>${rev&&i===q.correct?'<span class="tick">✓</span>':''}${pickers.length?`<span class="who">${pickers.map(x=>`<i style="background:${x.color}" title="${esc(x.name)}">${esc(x.name[0].toUpperCase())}</i>`).join('')}</span>`:''}</button>`}).join('')}</div>
+      ${rev?(p?`<div class="gain ${p.gain?'ok':'no'}">${p.gain?'+'+p.gain+(p.streak>1?' · 🔥 '+p.streak+' in a row':''):mineA==null?'Too slow!':'Not quite!'}</div>`:''):`<div class="status">${!p?'You are watching.':mineA!=null?'Locked in ✓ Waiting for the others…':'Pick an answer!'} · ${answered}/${S.players.length} answered</div>`}`}
+  $('stage').innerHTML=h;if(S.q)animQ=S.qi;
+  $('stage').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>Net.act({a:'ans',i:+b.dataset.i}));
+  if($('again'))$('again').onclick=()=>Net.act({a:'again'});
+  const ranked=[...S.players.map((q,i)=>({q,i}))].sort((a,b)=>b.q.score-a.q.score);
+  $('board').innerHTML=ranked.map(({q,i},k)=>`<div class="row2"><span class="rk">${['🥇','🥈','🥉'][k]||k+1}</span>${dot(q)}<span class="nm">${esc(q.name)}${i===me?' (you)':''}${q.bot?' 🤖':''}</span>${S.phase==='question'?`<span class="ans">${q.ans!=null?'✓':'…'}</span>`:S.phase==='reveal'&&q.gain?`<span class="ans" style="color:#5fd39a">+${q.gain}</span>`:''}<b>${q.score.toLocaleString()}</b></div>`).join('');
+  Net.sync()}
+const row=(t,d,c)=>`<div class="gsRow"><div><b>${t}</b><small>${d}</small></div>${c}</div>`;
+Net.init({game:'trivia',title:'Trivia',min:1,max:12,bots:true,
+  extra:`<div class="gs"><h3>Quiz settings</h3>${row('Questions','How many questions in the quiz',`<select data-opt="count" aria-label="Questions">${[5,10,15,20].map(v=>`<option${v===10?' selected':''}>${v}</option>`).join('')}</select>`)}
+    ${row('Time per question','Seconds to answer each question',`<select data-opt="time" aria-label="Time per question">${[10,15,20,30].map(v=>`<option value="${v}"${v===15?' selected':''}>${v}s</option>`).join('')}</select>`)}
+    ${row('Category','Pick one topic or mix them all',`<select data-opt="cat" aria-label="Category"><option value="all">🎲 All topics</option>${CATS.map(c=>`<option>${c}</option>`).join('')}</select>`)}</div>`,
+  result:s=>s.phase==='over'&&s.players.length>1?s.winners:null,
+  onStart:(players,o)=>start(players,o),onAction,getState:()=>S,
+  onState:s=>{S=s;render()},
+  onResume:s=>{S=s;clearInterval(tick);if(S.phase!=='over'){S.until=Date.now()+Math.max(1,S.left)*1000;tick=setInterval(step,250)}render()},
+  // Players can't see the right answer, or what others picked, until the reveal.
+  redact:(s,seat)=>{if(s.phase==='question'&&s.q){s.q.correct=-1;s.players.forEach((p,i)=>{if(i!==seat&&p.ans!=null)p.ans=-1})}s.order=[];return s}});
+</script></body></html>

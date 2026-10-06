@@ -1,0 +1,106 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Code Words</title><link rel="stylesheet" href="common.css"><style>
+body::before{display:none}
+body{background:radial-gradient(ellipse 70% 60% at 0% 0%,#7a1f2a 0%,#0000 60%),radial-gradient(ellipse 70% 60% at 100% 100%,#1f3f8a 0%,#0000 60%),#100c18}
+main.wrap{max-width:1300px;padding-top:10px;padding-bottom:6px}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr) 240px;gap:16px;align-items:start}
+@media (max-width:1000px){.layout{grid-template-columns:1fr 1fr}.layout>.mid{grid-column:1/-1;order:-1}}
+@media (max-width:560px){.layout{grid-template-columns:1fr}}
+.team{border-radius:16px;padding:12px;background:#120f20;border:2px solid var(--tc);box-shadow:0 0 22px color-mix(in srgb,var(--tc) 25%,transparent)}
+.team.act{box-shadow:0 0 0 3px var(--tc),0 0 30px color-mix(in srgb,var(--tc) 55%,transparent)}
+.team h3{margin:0 0 6px;display:flex;align-items:center;gap:8px;color:var(--tc)}.team h3 b{margin-left:auto;font-size:1.8rem;color:#fff}
+.team .role{font-size:.72rem;font-weight:900;letter-spacing:.1em;color:var(--muted);margin-top:8px}
+.team .mem{display:flex;align-items:center;gap:6px;padding:3px 0;font-weight:700;font-size:.9rem}.team .mem .av{width:22px;height:22px;font-size:.65rem}
+.team .join{margin-top:6px;width:100%;padding:7px;font-size:.82rem}
+.turnbar{margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(5px,1vw,10px)}
+.cw{position:relative;aspect-ratio:1.55;border-radius:12px;border:0;background:linear-gradient(170deg,#f5ecd7,#e2d4b4);color:#2a1f10;font-weight:900;font-size:clamp(.62rem,1.35vw,1.02rem);text-transform:uppercase;letter-spacing:.02em;display:grid;place-items:center;padding:4px;box-shadow:0 5px 0 #b8a580,0 8px 14px #0007;cursor:default;transition:transform .12s;overflow:hidden;word-break:break-word;text-align:center}
+.cw.can{cursor:pointer}.cw.can:hover{transform:translateY(-3px)}
+.cw.k-red{box-shadow:inset 0 0 0 4px #e5484d,0 5px 0 #b8a580}.cw.k-blue{box-shadow:inset 0 0 0 4px #3b7ff0,0 5px 0 #b8a580}.cw.k-neutral{box-shadow:inset 0 0 0 4px #b8a580aa,0 5px 0 #b8a580}.cw.k-assassin{box-shadow:inset 0 0 0 4px #111,0 5px 0 #b8a580;background:linear-gradient(170deg,#cfc6b8,#a89d8c)}
+.cw.rv{color:#fff;animation:flip .45s ease-out}@keyframes flip{0%{transform:rotateY(90deg)}100%{transform:none}}
+.cw.rv.red{background:linear-gradient(160deg,#ff6b6b,#c01c28);box-shadow:0 5px 0 #7a0f17}.cw.rv.blue{background:linear-gradient(160deg,#5b9bff,#1f4fc4);box-shadow:0 5px 0 #0f2b7a}
+.cw.rv.neutral{background:linear-gradient(160deg,#e9dcc0,#c2b08a);color:#4a3a20;box-shadow:0 5px 0 #8a7a5a}.cw.rv.assassin{background:linear-gradient(160deg,#333,#000);box-shadow:0 5px 0 #000}
+.cw .ic{position:absolute;top:4px;right:6px;font-size:.9em}
+.cluebar{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.cluebar input{background:#120f20;border:1px solid #4a4166;border-radius:12px;padding:11px 14px;color:var(--text);font-weight:800;font-size:1rem;text-transform:uppercase;min-width:0;width:200px}
+.cluebar select{background:#120f20;border:1px solid #4a4166;border-radius:12px;padding:10px;color:var(--text);font-weight:800}
+.clue{display:inline-flex;align-items:center;gap:10px;padding:10px 18px;border-radius:999px;background:#fff;color:#1a1036;font-weight:900;font-size:1.15rem;box-shadow:0 6px 18px #0008}.clue em{font-style:normal;background:var(--tc);color:#fff;border-radius:999px;padding:2px 10px}
+.log{font-size:.82rem;max-height:200px;overflow:auto;margin-top:8px}.log div{padding:3px 0;border-top:1px solid #ffffff10}
+.setup{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:20px}
+</style></head><body>
+<header class="top"><div class="brand"><i>🕵️</i> Code Words</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
+<main class="wrap"><div class="layout"><aside id="redSide"></aside><div class="mid"><div class="turnbar" id="turnbar"></div><div id="board"></div><div id="clueArea"></div></div><aside id="blueSide"></aside></div></main>
+<script src="common.js"></script><script src="net.js"></script><script>
+const WORDS='APPLE,ANCHOR,ANGEL,ANT,ARM,BALL,BAND,BANK,BAR,BAT,BEACH,BEAR,BED,BELL,BERRY,BILL,BLOCK,BOARD,BOLT,BOMB,BOND,BOOT,BOTTLE,BOW,BOX,BRIDGE,BRUSH,BUCK,BUG,BUTTON,CAKE,CAMP,CANDY,CAP,CAR,CARD,CASTLE,CAT,CELL,CHAIR,CHANGE,CHECK,CHEST,CHIP,CIRCLE,CLOCK,CLOUD,CLUB,COAT,CODE,COLD,COMET,COOK,COPPER,COTTON,COURT,COVER,CRANE,CROWN,CRYSTAL,CYCLE,DANCE,DAY,DECK,DIAMOND,DICE,DISH,DOCTOR,DOG,DRAGON,DRESS,DRILL,DROP,DRUM,DUCK,EAGLE,EGG,ENGINE,EYE,FACE,FAIR,FALL,FAN,FIELD,FIRE,FISH,FLAG,FLUTE,FLY,FOOT,FORK,FOREST,FROG,GAME,GHOST,GIANT,GLASS,GLOVE,GOLD,GRASS,GUITAR,HAMMER,HAND,HAT,HEART,HELMET,HONEY,HOOK,HORN,HORSE,HOSPITAL,HOTEL,ICE,IRON,ISLAND,JACK,JAM,JET,KEY,KING,KITE,KNIFE,KNIGHT,LAB,LAMP,LASER,LEAF,LEMON,LIGHT,LINE,LION,LOCK,LOG,MAGIC,MAIL,MAP,MARCH,MASK,MATCH,MILK,MINT,MOON,MOUSE,MUSIC,NAIL,NET,NIGHT,NOTE,NURSE,OCEAN,OIL,OLIVE,ORANGE,OWL,PAN,PAPER,PARK,PARTY,PEN,PIANO,PILOT,PIN,PIPE,PIRATE,PLANE,PLATE,POINT,POLE,POOL,PORT,POST,PRESS,PRINCE,PUMPKIN,QUEEN,RABBIT,RACE,RADIO,RAIN,RING,ROBOT,ROCK,ROCKET,ROOT,ROSE,ROUND,RULER,SAFE,SAIL,SALT,SATURN,SCALE,SCHOOL,SCREEN,SEAL,SHADOW,SHARK,SHEEP,SHELL,SHIP,SHOE,SHOP,SILK,SINK,SKATE,SNAKE,SNOW,SOCK,SOLDIER,SPACE,SPIDER,SPRING,SPY,SQUARE,STAR,STEAM,STICK,STONE,STORM,STRAW,STREAM,SUGAR,SUIT,SUN,SWING,TABLE,TAIL,TANK,TEA,TEMPLE,TICK,TIGER,TIME,TOAST,TOOTH,TORCH,TOWER,TRAIN,TREE,TRIP,TRUCK,TRUNK,TUBE,TURKEY,UMBRELLA,UNICORN,VAN,VIOLIN,WAKE,WALL,WATCH,WATER,WAVE,WHALE,WHEEL,WHIP,WIND,WINDOW,WITCH,WOLF,WORM,YARD,ZOO'.split(',');
+const TC={red:'#e5484d',blue:'#3b7ff0'},TN={red:'Red',blue:'Blue'};
+let S=null;
+const other=t=>t==='red'?'blue':'red';
+// ---- Host game logic: pick teams → clue → guesses → … ----
+function start(players){S={players:players.map(p=>({name:p.name,uid:p.uid,avatar:p.avatar||'',team:null,spy:false})),phase:'teams',words:[],key:[],shown:[],turn:'red',clue:null,guesses:0,log:[],winner:null,first:'red',msg:'Pick a team. Each team needs a spymaster.'};
+  S.players.forEach((p,i)=>{p.team=i%2?'blue':'red'});const r=S.players.find(p=>p.team==='red'),b=S.players.find(p=>p.team==='blue');if(r)r.spy=true;if(b)b.spy=true;render()}
+const teamOf=t=>S.players.map((p,i)=>({p,i})).filter(x=>x.p.team===t);
+const ready=()=>['red','blue'].every(t=>teamOf(t).some(x=>x.p.spy)&&teamOf(t).some(x=>!x.p.spy));
+function deal(){const first=Math.random()<.5?'red':'blue';S.first=first;S.turn=first;S.words=shuffle([...WORDS]).slice(0,25);
+  S.key=shuffle([...Array(9).fill(first),...Array(8).fill(other(first)),...Array(7).fill('neutral'),'assassin']);S.shown=Array(25).fill(false);
+  S.phase='clue';S.clue=null;S.guesses=0;S.log=[];S.winner=null;S.msg=TN[first]+' goes first.';render()}
+const left=t=>S.key.filter((k,i)=>k===t&&!S.shown[i]).length;
+function giveClue(seat,word,num){const p=S.players[seat];if(S.phase!=='clue'||!p||!p.spy||p.team!==S.turn)return;
+  word=String(word||'').trim().toUpperCase().replace(/[^A-Z\-']/g,'');if(!word||word.length>24||S.words.some((w,i)=>!S.shown[i]&&w===word))return;
+  const n=num==='∞'?99:Math.max(0,Math.min(9,parseInt(num)||0));S.clue={word,n,team:S.turn};S.guesses=0;S.phase='guess';S.log.unshift(`${TN[S.turn]} spymaster: ${word} ${n===99?'∞':n}`);S.msg='';render()}
+function guess(seat,i){const p=S.players[seat];if(S.phase!=='guess'||!p||p.spy||p.team!==S.turn||!(i>=0&&i<25)||S.shown[i])return;
+  S.shown[i]=true;S.guesses++;const k=S.key[i],w=S.words[i];S.last=i;
+  if(k==='assassin'){S.log.unshift(`${p.name} found the assassin (${w})! ${TN[other(S.turn)]} wins.`);return win(other(S.turn))}
+  S.log.unshift(`${p.name} picked ${w}: ${k==='neutral'?'bystander':TN[k]+' agent'}`);
+  if(!left('red'))return win('red');if(!left('blue'))return win('blue');
+  if(k!==S.turn||(S.clue.n!==99&&S.guesses>S.clue.n))return pass();render()}
+function pass(){S.turn=other(S.turn);S.phase='clue';S.clue=null;S.guesses=0;render()}
+function win(t){S.phase='over';S.winner=t;S.msg=TN[t]+' team wins!';render()}
+function onAction(seat,a){if(!S||seat<0)return;const p=S.players[seat];
+  if(a.a==='again'&&S.phase==='over'&&Net.isHost){S.phase='teams';S.msg='Same teams? Swap spymasters if you like, then start.';return render()}
+  if(S.phase==='teams'){if(a.a==='team'&&TC[a.t]){p.team=a.t;p.spy=!!a.spy&&!teamOf(a.t).some(x=>x.p.spy&&x.i!==seat);render()}
+    if(a.a==='shuffle'&&Net.isHost){const idx=shuffle(S.players.map((_,i)=>i));idx.forEach((pi,k)=>{S.players[pi].team=k%2?'blue':'red';S.players[pi].spy=k<2});render()}
+    if(a.a==='go'&&Net.isHost&&ready())deal();return}
+  if(a.a==='clue')return giveClue(seat,a.word,a.n);
+  if(a.a==='guess')return guess(seat,+a.i);
+  if(a.a==='pass'&&S.phase==='guess'&&!p.spy&&p.team===S.turn&&S.guesses>0)return pass()}
+// ---- UI ----
+function sfx(){if(!S)return;const me=Net.mySeat(),mp=S.players[me];SFX.diff('cw',{shown:S.shown.filter(Boolean).length,phase:S.phase,turn:S.turn,clue:S.clue?S.clue.word:''},(a,b)=>{
+  if(b.shown>a.shown){const k=S.key[S.last];SFX.play(k==='assassin'?'lose':k===S.turn||k===(S.clue&&S.clue.team)?'correct':k==='neutral'?'flip':'error')}
+  if(b.clue&&b.clue!==a.clue)SFX.play('card');
+  if(b.phase==='over'&&a.phase!=='over')setTimeout(()=>SFX.play(mp&&mp.team===S.winner?'win':'lose'),300);
+  else if(b.turn!==a.turn&&mp&&mp.team===b.turn)SFX.play('turn');
+  if(b.phase==='clue'&&a.phase==='teams')SFX.play('start')})}
+const av=p=>p.avatar?`<img class="av" src="${esc(p.avatar)}" alt="">`:`<span class="av">${esc((p.name||'?')[0].toUpperCase())}</span>`;
+function side(t,me){const mem=teamOf(t),spy=mem.filter(x=>x.p.spy),ops=mem.filter(x=>!x.p.spy),mine=me>=0&&S.players[me].team===t;
+  return `<div class="team${S.phase!=='teams'&&S.phase!=='over'&&S.turn===t?' act':''}" style="--tc:${TC[t]}"><h3>${t==='red'?'🟥':'🟦'} ${TN[t]} team${S.phase==='teams'?'':`<b>${left(t)}</b>`}</h3>
+    <div class="role">🕵️ SPYMASTER</div>${spy.map(x=>`<div class="mem">${av(x.p)}${esc(x.p.name)}${x.i===me?' (you)':''}</div>`).join('')||'<div class="mem muted">Nobody yet</div>'}
+    <div class="role">🔎 OPERATIVES</div>${ops.map(x=>`<div class="mem">${av(x.p)}${esc(x.p.name)}${x.i===me?' (you)':''}</div>`).join('')||'<div class="mem muted">Nobody yet</div>'}
+    ${S.phase==='teams'&&me>=0?`<button class="secondary join" data-t="${t}" data-spy="0">${mine&&!S.players[me].spy?'✓ Operative':'Join as operative'}</button><button class="ghost join" data-t="${t}" data-spy="1"${spy.length&&!(mine&&S.players[me].spy)?' disabled':''}>${mine&&S.players[me].spy?'✓ Spymaster':'Be spymaster'}</button>`:''}
+    ${t==='blue'&&S.log.length?`<div class="log">${S.log.slice(0,12).map(l=>`<div>${esc(l)}</div>`).join('')}</div>`:''}</div>`}
+function render(){if(!S)return;sfx();const me=Net.mySeat(),mp=S.players[me]||null,spyView=!!(mp&&mp.spy)||S.phase==='over';
+  $('redSide').innerHTML=side('red',me);$('blueSide').innerHTML=side('blue',me);
+  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>Net.act({a:'team',t:b.dataset.t,spy:b.dataset.spy==='1'}));
+  const tb=$('turnbar');
+  if(S.phase==='teams'){tb.textContent='Choose your team';tb.className='turnbar';
+    $('board').innerHTML=`<div class="setup panel"><h2 style="margin:0">🕵️ Code Words</h2><p class="muted" style="max-width:520px;margin:0">Two teams race to find their secret agents among 25 words. Each spymaster sees which words belong to their team and gives one-word clues with a number. Teammates guess. Avoid the other team's words, and never touch the assassin!</p>
+      <p style="margin:0;font-weight:800">${ready()?'Both teams are ready.':'Each team needs a spymaster and at least one operative.'}</p>${Net.isHost?`<div class="row" style="justify-content:center"><button class="ghost" id="shf">🔀 Shuffle teams</button><button class="primary" id="go"${ready()?'':' disabled'}>▶ Start game</button></div>`:'<p class="muted" style="margin:0">Waiting for the host to start…</p>'}</div>`;
+    $('clueArea').innerHTML='';if($('shf'))$('shf').onclick=()=>Net.act({a:'shuffle'});if($('go'))$('go').onclick=()=>Net.act({a:'go'});return Net.sync()}
+  const myTurn=mp&&mp.team===S.turn,canGuess=S.phase==='guess'&&myTurn&&!mp.spy,canClue=S.phase==='clue'&&myTurn&&mp.spy;
+  tb.textContent=S.phase==='over'?'🏆 '+TN[S.winner]+' team wins!':canClue?'🕵️ Give your team a clue':canGuess?'🔎 Your team is guessing: tap a word':S.phase==='clue'?TN[S.turn]+' spymaster is thinking of a clue…':TN[S.turn]+' team is guessing…';
+  tb.className='turnbar'+(canClue||canGuess?' mine':'');tb.style.background=S.phase==='over'?TC[S.winner]:'';
+  $('board').innerHTML=`<div class="grid">${S.words.map((w,i)=>{const k=S.key[i],rv=S.shown[i];return `<button class="cw${rv?' rv '+k:''}${!rv&&spyView&&k?' k-'+k:''}${canGuess&&!rv?' can':''}" data-i="${i}"${canGuess&&!rv?'':' tabindex="-1"'}>${esc(w)}${rv&&k==='assassin'?'<span class="ic">💀</span>':''}</button>`}).join('')}</div>`;
+  $('board').querySelectorAll('.cw.can').forEach(b=>b.onclick=()=>Net.act({a:'guess',i:+b.dataset.i}));
+  let ca='';
+  if(S.clue)ca=`<div class="cluebar"><span class="clue" style="--tc:${TC[S.clue.team]}">${esc(S.clue.word)} <em>${S.clue.n===99?'∞':S.clue.n}</em></span><span class="muted">${S.guesses} guess${S.guesses===1?'':'es'} made${S.clue.n!==99?' · up to '+(S.clue.n+1):''}</span>${canGuess&&S.guesses>0?'<button class="ghost" id="passB">End guessing</button>':''}</div>`;
+  if(canClue)ca=`<div class="cluebar"><input id="clueW" maxlength="24" placeholder="ONE-WORD CLUE" autocomplete="off" aria-label="Clue word"><select id="clueN" aria-label="Number">${['0','1','2','3','4','5','6','7','8','9','∞'].map(n=>`<option${n==='1'?' selected':''}>${n}</option>`).join('')}</select><button class="primary" id="clueGo">Give clue</button></div><p class="muted" style="text-align:center;font-size:.8rem;margin:6px 0 0">The number says how many of your team's words match the clue. Words on the board can't be clues.</p>`;
+  if(S.phase==='over')ca=`<div class="cluebar">${Net.isHost?'<button class="primary" id="againB">🔁 Play again</button>':'<span class="muted">Waiting for the host…</span>'}</div>`;
+  $('clueArea').innerHTML=ca;
+  if($('clueGo')){const go=()=>{const w=$('clueW').value.trim();if(!w)return;Net.act({a:'clue',word:w,n:$('clueN').value})};$('clueGo').onclick=go;$('clueW').onkeydown=e=>{if(e.key==='Enter')go()}}
+  if($('passB'))$('passB').onclick=()=>Net.act({a:'pass'});if($('againB'))$('againB').onclick=()=>Net.act({a:'again'});
+  Net.sync()}
+Net.init({game:'codewords',title:'Code Words',min:4,max:12,
+  result:s=>s.phase==='over'&&s.winner?s.players.map((p,i)=>p.team===s.winner?i:-1).filter(i=>i>=0):null,
+  onStart:players=>start(players),onAction,getState:()=>S,
+  onState:s=>{S=s;render()},onResume:s=>{S=s;render()},
+  // Only spymasters (and everyone once the game is over) see the secret key.
+  redact:(s,seat)=>{const p=s.players[seat];if(s.phase!=='over'&&!(p&&p.spy))s.key=s.key.map((k,i)=>s.shown[i]?k:null);return s}});
+</script></body></html>

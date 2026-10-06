@@ -164,9 +164,15 @@ function deal(){
   S.players.forEach(p=>{p.hands=[];p.hi=0;p.ready=false;p.inHand=!p.out&&p.bet>0&&p.bet<=p.chips&&isOnline(p);if(p.inHand){p.chips-=p.bet;p.hands=[newHand([draw(),draw()],p.bet)]}});
   S.dealer=[draw(),draw()];
   S.players.forEach(p=>{if(p.inHand&&isBJ(p.hands[0])){p.hands[0].done=true}});
-  if(dealerBJ()){S.msg='Dealer has blackjack.';return settle()}
-  S.phase='play';S.turn=-1;nextTurn();
+  S.players.forEach(p=>{p.ins=0;p.insRes=''});
+  if(S.dealer[0].r===0&&S.players.some(p=>p.inHand)){S.phase='insure';S.insEnd=Date.now()+12000;S.players.forEach(p=>{if(p.inHand)p.ins=null});S.msg='Dealer shows an Ace. Insurance?';return render()}
+  afterInsurance();
 }
+function afterInsurance(){const bj=dealerBJ();
+  S.players.forEach(p=>{if(p.ins>0){if(bj){p.chips+=p.ins*3;p.insRes='Insurance +'+p.ins*2}else p.insRes='Insurance −'+p.ins}if(p.ins==null)p.ins=0});
+  if(bj){S.msg='Dealer has blackjack.';return settle()}
+  S.phase='play';S.turn=-1;nextTurn()}
+function insure(p,yes){if(S.phase!=='insure'||!p.inHand||p.ins!=null)return;const amt=yes?Math.min(Math.floor(p.hands[0].bet/2),p.chips):0;p.chips-=amt;p.ins=amt;render();if(S.players.every(q=>!q.inHand||q.ins!=null))afterInsurance()}
 // Move to the next unfinished hand, player by player.
 function nextTurn(){
   for(let i=Math.max(0,S.turn);i<S.players.length;i++){const p=S.players[i];if(!p.inHand)continue;
@@ -212,11 +218,12 @@ function onAction(seat,a){
   if(a.a==='again'&&S.phase==='over'&&Net.isHost)return start(S.players);
   if(seat<0||S.players[seat].out)return;const p=S.players[seat];
   if(a.a==='bet'&&S.phase==='bet'){p.bet=Math.max(0,Math.min(p.chips,a.d===0?0:p.bet+(+a.d||0)));p.ready=false;return render()}
+  if(a.a==='insure')return insure(p,!!a.yes);
   if(a.a==='ready'&&['bet','done'].includes(S.phase)){p.ready=!p.ready;render();return checkReady()}
   if(S.phase==='play'&&seat===S.turn){if(a.a==='hit')hit();if(a.a==='stand')finishHand();if(a.a==='double')double();if(a.a==='split')split()}
 }
 // If someone disconnects, don't keep everyone else waiting on them.
-setInterval(()=>{if(Net.isHost&&S)checkReady()},1500);
+setInterval(()=>{if(Net.isHost&&S){checkReady();if(S.phase==='insure'&&Date.now()>S.insEnd){S.players.forEach(p=>{if(p.inHand&&p.ins==null)p.ins=0});afterInsurance()}}},1000);
 
 // ---- Drawing ----
 const PIPS={2:[[50,20],[50,80]],3:[[50,20],[50,50],[50,80]],4:[[30,20],[70,20],[30,80],[70,80]],5:[[30,20],[70,20],[50,50],[30,80],[70,80]],6:[[30,20],[70,20],[30,50],[70,50],[30,80],[70,80]],7:[[30,20],[70,20],[50,35],[30,50],[70,50],[30,80],[70,80]],8:[[30,20],[70,20],[50,35],[30,50],[70,50],[50,65],[30,80],[70,80]],9:[[30,20],[70,20],[30,40],[70,40],[50,50],[30,60],[70,60],[30,80],[70,80]],10:[[30,20],[70,20],[50,30],[30,40],[70,40],[30,60],[70,60],[50,70],[30,80],[70,80]]};
@@ -257,7 +264,7 @@ function sfx(){if(!S)return;const me=Net.mySeat(),mp=S.players[me];
     if(b.phase==='done'&&a.phase!=='done'&&mp&&mp.hands.length){const r=mp.hands.map(h=>h.res);SFX.play(r.includes('bj')?'jackpot':r.includes('win')?'win':r.every(x=>x==='push')?'chips':'lose')}
     if(b.phase==='over'&&a.phase!=='over')SFX.play('lose')})}
 function render(){sfx();
-  const hide=S.phase==='play',me=Net.mySeat(),N=S.players.length,base=me>=0?me:0,SP=SPOTS[tall()?'tall':'wide'];
+  const hide=S.phase==='play'||S.phase==='insure',me=Net.mySeat(),N=S.players.length,base=me>=0?me:0,SP=SPOTS[tall()?'tall':'wide'];
   if(S.round!==seenRound||(!S.dealer.length&&S.phase==='bet')){seenRound=S.round;seen=new Set()}
   // Dealer
   const dn=S.dealer.length,dw=6.2+(dn-1)*4.6,dh=$('dealerHand');
@@ -286,6 +293,8 @@ function render(){sfx();
   let msg=S.phase==='bet'&&live&&!mp.ready?'Place Your Bet':S.msg;
   if(mp&&mp.out&&S.phase!=='over')msg='You’re out of chips. Watching until the game ends.';
   if(S.phase==='play'&&S.turn===me)msg='Your turn: '+S.msg.replace(/^.*?: /,'');
+  if(S.phase==='insure')msg=live&&mp.inHand?(mp.ins==null?'Dealer shows an Ace. Insure for half your bet? Pays 2 to 1.':'Waiting for the others to decide…'):S.msg;
+  if(mp&&mp.insRes&&(S.phase==='play'||S.phase==='dealer'||S.phase==='done'))msg+=' ('+mp.insRes+')';
   $('msg').textContent=msg+(wait.length&&wait.length<needed().length?' Waiting for '+wait.join(', ')+'.':'');
   const betting=live&&S.phase==='bet';
   $('chipsRow').innerHTML=[[5,'#d63a3a'],[25,'#1f8a4c'],[100,'#2f6fd6'],[500,'#7b3fe4'],[1000,'#f09a10']].map(([v,col])=>`<button class="cbtn" style="--c:${col}" data-bet="${v}" aria-label="Add ${v} to bet" ${betting&&mp.bet<mp.chips?'':'disabled'}><b>${v>=1000?'1K':v}</b></button>`).join('')+`<div class="betInfo">BET<b>$${live?(S.phase==='bet'?mp.bet:totalBet(mp)):0}</b></div>`;
@@ -296,8 +305,10 @@ function render(){sfx();
     ['ready',S.phase==='done'?(mp&&mp.ready?'Ready ✓':'Next'):(mp&&mp.ready?'Ready ✓':'Deal'),'green',S.phase==='done'?'»':'▶',readyPhase,{a:'ready'}]];
   // On your turn the play buttons sit in the middle of the rail: Hit and Stand big, Split and Double beside them.
   const P=[['split','Split','','⇆',myTurn&&canSplit(mp),{a:'split'}],['hit','Hit','big hit','+',myTurn,{a:'hit'}],['stand','Stand','big stand','✋',myTurn,{a:'stand'}],['double','Double','gold','×2',myTurn&&h.cards.length===2&&mp.chips>=h.bet,{a:'double'}]];
-  const pa=$('playActs'),pk=myTurn?mp.hi+':'+h.cards.length+':'+canSplit(mp):'';$('meArea').classList.toggle('turn',myTurn);document.querySelector('.bar').classList.toggle('turn',myTurn);
-  if(pa.dataset.k!==pk){pa.dataset.k=pk;pa.hidden=!myTurn;pa.innerHTML=myTurn?P.map(([k,t,cls,ic,en])=>`<button class="pa ${cls}" data-k="${k}" ${en?'':'disabled'} title="${t} (${k[0].toUpperCase()})"><i>${ic}</i>${t}</button>`).join(''):'';pa.querySelectorAll('[data-k]').forEach((b,j)=>b.onclick=()=>Net.act(P[j][5]))}
+  const insAsk=live&&S.phase==='insure'&&mp.inHand&&mp.ins==null;
+  if(insAsk){const amt=Math.min(Math.floor(mp.hands[0].bet/2),mp.chips);P.length=0;P.push(['insure','Insure $'+amt,'big hit','🛡️',amt>0,{a:'insure',yes:true}],['noins','No thanks','big stand','✕',true,{a:'insure',yes:false}])}
+  const pa=$('playActs'),pk=insAsk?'ins':myTurn?mp.hi+':'+h.cards.length+':'+canSplit(mp):'';$('meArea').classList.toggle('turn',myTurn||insAsk);document.querySelector('.bar').classList.toggle('turn',myTurn||insAsk);
+  if(pa.dataset.k!==pk){pa.dataset.k=pk;pa.hidden=!(myTurn||insAsk);pa.innerHTML=myTurn||insAsk?P.map(([k,t,cls,ic,en])=>`<button class="pa ${cls}" data-k="${k}" ${en?'':'disabled'} title="${t} (${k[0].toUpperCase()})"><i>${ic}</i>${t}</button>`).join(''):'';pa.querySelectorAll('[data-k]').forEach((b,j)=>b.onclick=()=>Net.act(P[j][5]))}
   $('acts').innerHTML=B.map(([k,t,cls,ic,en])=>`<button class="rb ${cls}${k==='ready'&&mp&&mp.ready?' on':''}" data-k="${k}" ${en?'':'disabled'}><i>${ic}</i>${t}</button>`).join('');
   $('acts').querySelectorAll('[data-k]').forEach((b,j)=>b.onclick=()=>Net.act(B[j][5]));
   if(S.phase==='over'&&!shownOver){shownOver=true;modal(`<h2>Game over</h2><p>Everyone at the table is out of chips.</p>${Net.isHost?'<button class="primary wide" id="again">New game (everyone gets 1,000)</button>':'<p class="muted">Waiting for the host to start a new game…</p>'}<a class="ghost wide" href="/">Back to menu</a>`);const ag=$('again');if(ag)ag.onclick=()=>{closeModal();Net.act({a:'again'})}}

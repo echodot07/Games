@@ -7,6 +7,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const express = require('express');
 const { WebSocketServer } = require('ws');
+const Career = require('./lib/career');
 
 loadEnv();
 const PORT = Number(process.env.PORT) || 3000;
@@ -15,7 +16,7 @@ const CLIENT_ID = process.env.DISCORD_CLIENT_ID;
 const CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
 const DEV_LOGIN = process.env.DEV_LOGIN === '1';
 const REDIRECT_URI = BASE_URL + '/auth/discord/callback';
-const GAMES = new Set(['ludo', 'minigolf', 'blackjack', 'three-card', 'eight-ball', 'uno', 'draw-guess', 'darts', 'world-monopoly', 'block-baron', 'holdem']);
+const GAMES = new Set(['ludo', 'minigolf', 'blackjack', 'three-card', 'eight-ball', 'uno', 'draw-guess', 'darts', 'world-monopoly', 'block-baron', 'holdem', 'connect4', 'battleship', 'codewords', 'yahtzee', 'trivia', 'chess', 'checkers', 'dots-boxes', 'twenty-questions', 'knockout', 'tanks', 'shuffleboard', 'mancala']);
 const MAX_MEMBERS = 12;
 const SESSION_MS = 30 * 864e5;
 const HOST_GRACE_MS = 8000;
@@ -82,6 +83,7 @@ function friendCode() {
 }
 function rememberUser(user) {
   const u = social.users[user.id] || (social.users[user.id] = { code: friendCode() });
+  if (!u.createdAt) { u.createdAt = Date.now(); persistSocial() }
   if (user.discordName && u.discordName !== user.discordName) { u.discordName = user.discordName; persistSocial() }
   if (u.name !== user.name || u.avatar !== user.avatar) { u.name = user.name; u.avatar = user.avatar; persistSocial() }
   else if (!u.name) persistSocial();
@@ -180,6 +182,83 @@ app.post('/api/nickname', (req, res) => {
   res.json({ ok: true, user: { ...user, name } });
 });
 
+// ---- Stats (persisted): games played and won per player, weekly wins for leaderboards ----
+const STATS_FILE = path.join(__dirname, '.stats.json');
+const stats = Object.assign({ users: {}, weeks: {} }, readJson(STATS_FILE) || {});
+let statsTimer = null;
+function persistStats() { clearTimeout(statsTimer); statsTimer = setTimeout(() => fs.writeFile(STATS_FILE, JSON.stringify(stats), () => {}), 800) }
+function weekKey(t = Date.now()) { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10) }
+function recordResult(game, players, winners, matchId) {
+  const wk = weekKey(), W = stats.weeks[wk] || (stats.weeks[wk] = {});
+  const isDraw = winners.length !== 1;
+  for (const id of players) {
+    const opponents = players.filter(x => x !== id).map(x => brief(x).name);
+    stats.users[id] = Career.applyMatch(stats.users[id], { id: matchId, game, won: winners.includes(id), draw: isDraw, opponents }).career;
+  }
+  for (const id of winners) { const g = W[game] || (W[game] = {}); g[id] = (g[id] || 0) + 1 }
+  // Keep about three months of weekly boards.
+  const keys = Object.keys(stats.weeks).sort(); while (keys.length > 13) delete stats.weeks[keys.shift()];
+  persistStats();
+}
+const sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
+const BADGES = [
+  ['first', '🥇', 'First win', 'Win any game', s => sum(s.won) >= 1],
+  ['roll', '🔥', 'On a roll', 'Win 10 games', s => sum(s.won) >= 10],
+  ['champ', '👑', 'Champion', 'Win 50 games', s => sum(s.won) >= 50],
+  ['regular', '🎮', 'Regular', 'Play 25 games', s => sum(s.played) >= 25],
+  ['explorer', '🧭', 'Explorer', 'Play 5 different games', s => Object.keys(s.played || {}).length >= 5],
+  ['mogul', '🌍', 'Monopoly mogul', 'Win 5 games of World Monopoly', s => (s.won['world-monopoly'] || 0) >= 5],
+  ['baron', '🏙️', 'Block baron', 'Win 3 games of Block Baron', s => (s.won['block-baron'] || 0) >= 3],
+  ['bullseye', '🎯', 'Bullseye', 'Win 3 games of Darts', s => (s.won.darts || 0) >= 3],
+  ['shark', '🃏', 'Card shark', 'Win 5 games of Uno or Hold\'em', s => (s.won.uno || 0) + (s.won.holdem || 0) >= 5],
+  ['artist', '🎨', 'Artist', 'Win 3 games of Draw & Guess', s => (s.won['draw-guess'] || 0) >= 3],
+  ['putter', '⛳', 'Ace putter', 'Win 3 rounds of Minigolf', s => (s.won.minigolf || 0) >= 3],
+  ['hustler', '🎱', 'Pool hustler', 'Win 3 games of 8 Ball', s => (s.won['eight-ball'] || 0) >= 3],
+  ['racer', '🎲', 'Ludo racer', 'Win 3 games of Ludo', s => (s.won.ludo || 0) >= 3],
+  ['tactician', '♟️', 'Tactician', 'Win 3 games of Chess or Checkers', s => (s.won.chess || 0) + (s.won.checkers || 0) >= 3],
+  ['admiral', '🚢', 'Admiral', 'Win 3 games of Battleship', s => (s.won.battleship || 0) >= 3],
+  ['brain', '🧠', 'Big brain', 'Win 3 Trivia games', s => (s.won.trivia || 0) >= 3],
+  ['spy', '🕵️', 'Spymaster', 'Win 3 games of Code Words', s => (s.won.codewords || 0) >= 3],
+  ['four', '🔴', 'Four in a row', 'Win 3 games of Connect 4', s => (s.won.connect4 || 0) >= 3],
+  ['dice', '🎲', 'Dice master', 'Win 3 games of Yahtzee', s => (s.won.yahtzee || 0) >= 3],
+  ['new-six', '🌟', 'Game explorer', 'Win one of the newest six games', s => ['dots-boxes', 'twenty-questions', 'knockout', 'tanks', 'shuffleboard', 'mancala'].some(g => (s.won[g] || 0) >= 1)],
+];
+app.get('/api/profile/:id', (req, res) => {
+  const user = userOf(req);
+  if (!user) return res.status(401).json({ error: 'login required' });
+  const id = req.params.id === 'me' ? user.id : String(req.params.id);
+  if (!social.users[id]) return res.status(404).json({ error: 'Player not found.' });
+  const s = Career.publicCareer(stats.users[id] || { createdAt: social.users[id].createdAt });
+  res.json({ ...brief(id), me: id === user.id, friend: areFriends(user.id, id), accountAge: social.users[id].createdAt || null, ...s,
+    badges: BADGES.map(([key, icon, name, how, test]) => ({ key, icon, name, how, earned: !!test(s) })) });
+});
+app.get('/api/career', (req, res) => {
+  const user = userOf(req);
+  if (!user) return res.status(401).json({ error: 'login required' });
+  const career = Career.publicCareer(stats.users[user.id] || { createdAt: social.users[user.id]?.createdAt });
+  const favoriteGame = Object.entries(career.played).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+  res.json({ ...brief(user.id), ...career, favoriteGame, history: career.history.slice(0, 10) });
+});
+app.get('/api/leaderboard', (req, res) => {
+  if (!userOf(req)) return res.status(401).json({ error: 'login required' });
+  const game = String(req.query.game || 'all'), all = req.query.period === 'all', tally = {};
+  if (all) for (const [id, s] of Object.entries(stats.users)) tally[id] = game === 'all' ? sum(s.won) : (s.won[game] || 0);
+  else { const W = stats.weeks[weekKey()] || {}; for (const [g, m] of Object.entries(W)) if (game === 'all' || g === game) for (const [id, n] of Object.entries(m)) tally[id] = (tally[id] || 0) + n }
+  res.json({ week: weekKey(), top: Object.entries(tally).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, wins]) => ({ ...brief(id), wins })) });
+});
+// Public rooms anyone can join or watch (private and friends-only rooms stay hidden unless you're a friend).
+app.get('/api/rooms', (req, res) => {
+  const user = userOf(req);
+  if (!user) return res.status(401).json({ error: 'login required' });
+  const list = [...rooms.values()].filter(r => !r.private && (!r.friendsOnly || areFriends(r.host, user.id)) && r.members.some(m => isOnline(r, m.id)))
+    .map(r => ({ code: r.code, game: r.game, host: (r.members.find(m => m.id === r.host) || {}).name || 'Host', players: r.members.filter(m => isOnline(r, m.id)).length, max: r.maxPlayers || null, started: !!r.started, friendsOnly: !!r.friendsOnly }))
+    .sort((a, b) => (a.started - b.started) || b.players - a.players).slice(0, 30);
+  res.json({ rooms: list });
+});
+// Game invites from friends: delivered live over the socket, and kept for two minutes for the home page.
+const invites = new Map();
+const invitesFor = id => (invites.get(id) || []).filter(x => Date.now() - x.ts < 120e3);
+
 app.get('/api/friends', (req, res) => {
   const user = userOf(req);
   if (!user) return res.status(401).json({ error: 'login required' });
@@ -190,6 +269,7 @@ app.get('/api/friends', (req, res) => {
     friends: friendsOf(user.id).map(id => ({ ...brief(id), online: onlineNow(id), room: presence(id) })).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name)),
     incoming: (social.requests[user.id] || []).map(brief),
     outgoing,
+    invites: invitesFor(user.id).filter(x => rooms.has(x.code)),
   });
 });
 app.post('/api/friends/:action', (req, res) => {
@@ -261,7 +341,7 @@ const rooms = new Map();
 // Rooms (members, settings, chat and the latest game state) are saved to disk so a restart or deploy
 // doesn't end games: players reconnect, or reload the page, and carry on where they left off.
 const ROOMS_FILE = path.join(__dirname, '.rooms.json');
-const SAVED_FIELDS = ['code', 'game', 'host', 'friendsOnly', 'private', 'maxPlayers', 'members', 'started', 'state', 'views', 'chat'];
+const SAVED_FIELDS = ['code', 'game', 'host', 'friendsOnly', 'private', 'maxPlayers', 'members', 'started', 'state', 'views', 'chat', 'gameNo', 'reportedKeys'];
 let roomsTimer = null;
 function roomsJson() { return JSON.stringify({ savedAt: Date.now(), rooms: [...rooms.values()].map(r => Object.fromEntries(SAVED_FIELDS.map(k => [k, r[k] ?? null]))) }) }
 // At most one write a second, even while a host is sending many updates.
@@ -285,7 +365,7 @@ function newCode() {
 }
 const isOnline = (room, uid) => (room.conns.get(uid) || new Set()).size > 0;
 function publicRoom(room) {
-  return { code: room.code, game: room.game, host: room.host, started: room.started, friendsOnly: !!room.friendsOnly, private: !!room.private, maxPlayers: room.maxPlayers || null, members: room.members.map(m => ({ ...m, online: isOnline(room, m.id) })) };
+  return { code: room.code, game: room.game, host: room.host, started: room.started, gameNo: room.gameNo || 0, friendsOnly: !!room.friendsOnly, private: !!room.private, maxPlayers: room.maxPlayers || null, members: room.members.map(m => ({ ...m, online: isOnline(room, m.id) })) };
 }
 function send(ws, msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)) }
 function toUser(room, uid, msg) { for (const ws of room.conns.get(uid) || []) send(ws, msg) }
@@ -414,7 +494,7 @@ wss.on('connection', ws => {
         break;
       case 'start':
         if (!isHost) return;
-        room.started = true; room.state = null; room.views = null;
+        room.started = true; room.state = null; room.views = null; room.gameNo = (room.gameNo || 0) + 1;
         broadcastRoom(room); saveRooms();
         break;
       case 'lobby':
@@ -427,6 +507,45 @@ wss.on('connection', ws => {
         if (!isOnline(room, room.host)) return send(ws, { t: 'error', msg: 'The host is reconnecting. Try again in a moment.' });
         toUser(room, room.host, { t: 'action', uid, a: msg.a });
         break;
+      case 'result': {
+        // The host reports the winners once per game; only room members count.
+        const key = String(msg.round || room.gameNo || 0).slice(0, 40);
+        if (!isHost || !room.started || (room.reportedKeys || []).includes(key)) return;
+        const ids = new Set(room.members.map(m => m.id));
+        const players = [...new Set((msg.players || []).map(String))].filter(id => ids.has(id));
+        const winners = [...new Set((msg.winners || []).map(String))].filter(id => players.includes(id));
+        if (!players.length) return;
+        room.reportedKeys = (room.reportedKeys || []).concat(key).slice(-60); recordResult(room.game, players, winners, room.code + ':' + key); saveRooms();
+        for (const id of players) toUser(room, id, { t: 'progression', career: Career.publicCareer(stats.users[id]), match: stats.users[id].history[0] });
+        break;
+      }
+      case 'quick': {
+        // Quick Play: the fullest open public room of this game with a free seat, if any.
+        if (!GAMES.has(msg.game)) return;
+        const open = [...rooms.values()].filter(r => r.game === msg.game && !r.started && !r.private && !r.friendsOnly && isOnline(r, r.host) && r.members.length < (r.maxPlayers || MAX_MEMBERS))
+          .sort((a, b) => b.members.length - a.members.length)[0];
+        send(ws, { t: 'quickRoom', code: open ? open.code : null });
+        break;
+      }
+      case 'invite': {
+        const to = String(msg.to || '');
+        if (!room || !areFriends(uid, to)) return;
+        const inv = { from: uid, name: ws.user.name, avatar: ws.user.avatar, game: room.game, code: room.code, ts: Date.now() };
+        invites.set(to, invitesFor(to).filter(x => x.from !== uid).concat(inv).slice(-5));
+        for (const c of wss.clients) if (c.user && c.user.id === to) send(c, { t: 'invite', inv });
+        send(ws, { t: 'invited', to });
+        break;
+      }
+      case 'react': {
+        const REACTS = ['😂', '🔥', '😡', '👏', '😮', '❤️', '👍', '🎉'];
+        if (!room || !REACTS.includes(msg.e)) return;
+        const now = Date.now();
+        ws.reactTimes = (ws.reactTimes || []).filter(t => now - t < 3000);
+        if (ws.reactTimes.length >= 4) return;
+        ws.reactTimes.push(now);
+        for (const m of room.members) toUser(room, m.id, { t: 'react', e: msg.e, id: uid, name: ws.user.name });
+        break;
+      }
       case 'state':
         if (!isHost || !room.started) return;
         room.state = msg.full;

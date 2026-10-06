@@ -1,0 +1,124 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Battleship</title><link rel="stylesheet" href="common.css"><style>
+body::before{display:none}
+body{background:radial-gradient(ellipse 90% 70% at 50% -10%,#0f4c75 0%,#0000 60%),radial-gradient(ellipse 80% 60% at 50% 120%,#0b2545 0%,#0000 60%),#06142a}
+main.wrap{max-width:1250px;padding-top:10px;padding-bottom:6px}
+.turnbar{margin:0 auto 10px;max-width:760px;font-size:1.05rem}
+.seas{display:grid;grid-template-columns:repeat(2,minmax(0,min(470px,calc(var(--avH) - 190px))));gap:26px;justify-content:center;align-items:start}
+@media (max-width:900px){.seas{grid-template-columns:minmax(0,min(100%,calc(var(--avH) - 260px)));gap:12px}.seas .mine.play{order:2}}
+.sea h3{margin:0 0 6px;display:flex;align-items:center;gap:8px;font-size:1rem}.sea h3 small{margin-left:auto;color:var(--muted);font-weight:700}
+.sea{perspective:1000px}.grid{position:relative;display:grid;grid-template-columns:22px repeat(10,1fr);grid-template-rows:22px repeat(10,1fr);aspect-ratio:1;padding:8px;border-radius:16px;background:linear-gradient(160deg,#0e3a66,#0a2748);box-shadow:0 13px 0 #061a2c,0 29px 45px #000b,inset 0 0 0 2px #4a96c8;transform:rotateX(5deg);transform-style:preserve-3d}
+.lbl{display:grid;place-items:center;font-size:.7rem;font-weight:900;color:#8fbbe0}
+.sq{position:relative;border:1px solid #49a7dd44;background:radial-gradient(circle at 35% 28%,#2279ae,#0d3a66 70%);transition:background .12s,transform .12s;transform-style:preserve-3d}.sq:hover{transform:translateZ(5px)}
+.sq::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-30deg,#ffffff07 0 3px,#0000 3px 9px);pointer-events:none}
+.enemy.can .sq.open{cursor:crosshair}.enemy.can .sq.open:hover{background:#2c86d6;box-shadow:inset 0 0 0 2px #ffe27a}
+.ship{position:absolute;inset:14% 7%;border-radius:48% 48% 24% 24%;background:linear-gradient(100deg,#526574,#d7e1e7 46%,#6d7f8c 52%,#293b49);box-shadow:inset 0 -4px 4px #0007,0 7px 5px #0009;z-index:1;transform:translateZ(12px)}.ship::before{content:"";position:absolute;left:31%;right:31%;top:17%;bottom:24%;border-radius:3px;background:#243746;box-shadow:inset 1px 1px #ffffff55}.ship::after{content:"";position:absolute;width:28%;height:22%;left:36%;top:-10%;border-radius:50% 50% 2px 2px;background:#9caab4}
+.ship.sunk{background:linear-gradient(#7a5050,#3c2424)}
+.ship.prev{background:#5fd39a99}.ship.prev.bad{background:#ff5a5a99}
+.mark{position:absolute;inset:0;display:grid;place-items:center;z-index:2;pointer-events:none}
+.mark.miss::after{content:"";width:34%;height:34%;border-radius:50%;background:#e8f4ff;box-shadow:0 0 8px #fff8}
+.mark.hit::after{content:"✕";color:#fff;font-weight:900;font-size:clamp(.8rem,2.2vw,1.4rem);text-shadow:0 0 6px #ff4500}
+.mark.hit{background:radial-gradient(circle,#ff6a3d 0 30%,#d1281a 55%,#0000 72%)}
+.mark.new{animation:boom .5s ease-out}@keyframes boom{0%{transform:scale(2.2);opacity:0}60%{transform:scale(.9);opacity:1}}
+.sunkTag{position:absolute;inset:auto 0 -2px;text-align:center;font-size:.55rem;font-weight:900;color:#ffd0d0;z-index:3}
+.side{max-width:760px;margin:12px auto 0;display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.fleet{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.fleet button{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;border:2px solid #2b6aa0;background:linear-gradient(#17466e,#0a243e);color:var(--text);font-weight:800;cursor:grab;box-shadow:0 5px 0 #061a2c;transition:transform .15s}.fleet button:hover{transform:translateY(-3px)}.fleet button:active{cursor:grabbing;transform:translateY(2px)}
+.fleet button.on{border-color:var(--accent);box-shadow:0 0 0 3px #f8bd5933}.fleet button.done{opacity:.55}
+.fleet .len{display:flex;gap:2px}.fleet .len i{width:10px;height:10px;border-radius:2px;background:#9fb3c6}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.status{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.status .pc{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:#0d2a4a;border:1px solid #2b6aa0;font-weight:800}
+.status .pc i{width:12px;height:12px;border-radius:50%;background:var(--c)}.status small{color:var(--muted);font-weight:700}
+.how{max-width:760px;margin:10px auto 0;font-size:.82rem;text-align:center}
+@media(max-width:700px){.grid{transform:rotateX(3deg)}.fleet{display:grid;grid-template-columns:repeat(2,1fr);width:100%}.fleet button{justify-content:space-between}.fleet button:last-child{grid-column:1/-1}.ctl{position:sticky;bottom:6px;z-index:8;background:#071c31dd;padding:8px;border-radius:14px;backdrop-filter:blur(8px)}}
+</style></head><body>
+<header class="top"><div class="brand"><i>🚢</i> Battleship</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
+<main class="wrap"><div class="turnbar" id="turnbar"></div>
+<div class="seas" id="seas"></div>
+<div id="below"></div>
+<p class="muted how" id="how"></p></main>
+<script src="common.js"></script><script src="net.js"></script><script>
+const N=10,FLEET=[['Carrier',5],['Battleship',4],['Cruiser',3],['Submarine',3],['Destroyer',2]],COLS='ABCDEFGHIJ';
+let S=null,botT=null,seenShots={};
+// ---- Ships ----
+const cellsOf=(i,len,vert)=>{const r=Math.floor(i/N),c=i%N;const out=[];for(let k=0;k<len;k++){const rr=vert?r+k:r,cc=vert?c:c+k;if(rr>=N||cc>=N)return null;out.push(rr*N+cc)}return out};
+function validFleet(ships){if(!Array.isArray(ships)||ships.length!==FLEET.length)return false;const used=new Set();
+  for(let k=0;k<FLEET.length;k++){const cells=ships[k];if(!Array.isArray(cells)||cells.length!==FLEET[k][1])return false;
+    const s=[...cells].map(Number).sort((a,b)=>a-b),rows=s.map(x=>Math.floor(x/N)),cols=s.map(x=>x%N);
+    const horiz=rows.every(r=>r===rows[0])&&cols.every((c,j)=>j===0||c===cols[j-1]+1),vert=cols.every(c=>c===cols[0])&&rows.every((r,j)=>j===0||r===rows[j-1]+1);
+    if(!(horiz||vert)||s.some(x=>!(x>=0&&x<N*N)||used.has(x)))return false;s.forEach(x=>used.add(x))}return true}
+function randomFleet(){for(;;){const used=new Set(),out=[];let ok=true;for(const[,len]of FLEET){let placed=null;for(let t=0;t<200&&!placed;t++){const c=cellsOf(Math.random()*N*N|0,len,Math.random()<.5);if(c&&c.every(x=>!used.has(x)))placed=c}if(!placed){ok=false;break}placed.forEach(x=>used.add(x));out.push(placed)}if(ok)return out}}
+// ---- Host game logic ----
+function start(players,o){o=o||{};S={players:players.slice(0,2).map((p,i)=>({name:p.name,uid:p.uid,bot:p.bot,color:i?'#ffd23f':'#4fb3ff',ready:false,ships:[],hits:Array(N*N).fill(0)})),phase:'place',turn:0,winner:-1,last:null,again:o.again!==false,shots:0,msg:'Place your fleet, then press Ready.'};
+  S.players.forEach(p=>{if(p.bot){p.ships=randomFleet().map((cells,k)=>({n:FLEET[k][0],cells,sunk:false}));p.ready=true}});done()}
+function done(){render();scheduleBot()}
+function place(seat,ships){const p=S.players[seat];if(S.phase!=='place'||!p||p.ready||!validFleet(ships))return;
+  p.ships=ships.map((cells,k)=>({n:FLEET[k][0],cells:cells.map(Number),sunk:false}));p.ready=true;
+  if(S.players.every(q=>q.ready)){S.phase='play';S.turn=Math.random()<.5?0:1;S.msg=S.players[S.turn].name+' fires first.'}else S.msg='Waiting for '+S.players.find(q=>!q.ready).name+' to place their fleet…';done()}
+function fire(seat,i){if(S.phase!=='play'||seat!==S.turn||!(i>=0&&i<N*N))return;const tgt=S.players[1-seat];if(tgt.hits[i])return;
+  const ship=tgt.ships.find(s=>s.cells.includes(i));tgt.hits[i]=ship?2:1;S.shots++;let txt=S.players[seat].name+' fires at '+COLS[i%N]+(Math.floor(i/N)+1)+': ';
+  if(ship){if(ship.cells.every(x=>tgt.hits[x]===2)){ship.sunk=true;txt+='sank the '+ship.n+'!'}else txt+='hit!'}else txt+='miss.';
+  S.last={t:1-seat,i,hit:!!ship,sunk:ship&&ship.sunk?ship.n:null};
+  if(tgt.ships.every(s=>s.sunk)){S.phase='over';S.winner=seat;S.msg=S.players[seat].name+' sank the whole fleet and wins!';return done()}
+  if(!ship||!S.again)S.turn=1-seat;S.msg=txt+(ship&&S.again?' Fire again.':'');done()}
+// Bot: hunt with a checkerboard pattern, then finish off any ship it has hit.
+function botShot(seat){const tgt=S.players[1-seat],h=tgt.hits,open=i=>i>=0&&i<N*N&&!h[i];
+  const live=[...Array(N*N).keys()].filter(i=>h[i]===2&&!tgt.ships.some(s=>s.sunk&&s.cells.includes(i)));
+  const nb=i=>{const r=Math.floor(i/N),c=i%N;return[[r-1,c],[r+1,c],[r,c-1],[r,c+1]].filter(([a,b])=>a>=0&&a<N&&b>=0&&b<N).map(([a,b])=>a*N+b)};
+  if(live.length){if(live.length>1){const rows=new Set(live.map(i=>Math.floor(i/N))),cols=new Set(live.map(i=>i%N));
+      const cand=live.flatMap(nb).filter(open).filter(i=>rows.size===1?rows.has(Math.floor(i/N)):cols.size===1?cols.has(i%N):true);if(cand.length)return cand[Math.random()*cand.length|0]}
+    const c=live.flatMap(nb).filter(open);if(c.length)return c[Math.random()*c.length|0]}
+  const par=[...Array(N*N).keys()].filter(i=>open(i)&&(Math.floor(i/N)+i%N)%2===0);const any=par.length?par:[...Array(N*N).keys()].filter(open);return any[Math.random()*any.length|0]}
+function scheduleBot(){clearTimeout(botT);if(!Net.isHost||!S||S.phase!=='play'||!S.players[S.turn].bot)return;botT=setTimeout(()=>{if(S.phase==='play'&&S.players[S.turn].bot)fire(S.turn,botShot(S.turn))},800)}
+function onAction(seat,a){if(!S||seat<0)return;
+  if(a.a==='again'&&S.phase==='over')return start(S.players,{again:S.again});
+  if(a.a==='place')return place(seat,a.ships);
+  if(a.a==='fire')return fire(seat,+a.i)}
+// ---- UI ----
+let plan=[],sel=0,vert=false,hov=-1;      // your placement before pressing Ready
+function sfx(){if(!S)return;const me=Net.mySeat();SFX.diff('bs',{n:S.shots,phase:S.phase,turn:S.turn,ready:S.players.map(p=>p.ready).join()},(a,b)=>{
+  if(b.n>a.n&&S.last){SFX.play('whoosh');setTimeout(()=>SFX.play(S.last.sunk?'jackpot':S.last.hit?'thud':'pocket'),280)}
+  if(b.ready!==a.ready&&b.phase==='place')SFX.play('pop');
+  if(b.phase==='play'&&a.phase==='place')SFX.play('start');
+  if(b.phase==='over'&&a.phase!=='over')setTimeout(()=>SFX.play(S.winner===me?'win':'lose'),500);
+  else if(b.phase==='play'&&b.turn!==a.turn&&b.turn===me)setTimeout(()=>SFX.play('turn'),500)})}
+function gridHTML(cls,title,sub,cellFn,extra){let h=`<div class="sea ${cls}"><h3>${title}<small>${sub||''}</small></h3><div class="grid">${extra||''}<span></span>`;
+  for(let c=0;c<N;c++)h+=`<span class="lbl">${COLS[c]}</span>`;
+  for(let r=0;r<N;r++){h+=`<span class="lbl">${r+1}</span>`;for(let c=0;c<N;c++)h+=cellFn(r*N+c)}return h+'</div></div>'}
+function render(){if(!S)return;sfx();const me=Net.mySeat(),P=S.players[me],O=S.players[1-me],placing=S.phase==='place'&&P&&!P.ready;
+  const tb=$('turnbar');tb.textContent=S.phase==='over'?S.players[S.winner].name+' wins!':placing?'Place your fleet':S.phase==='place'?S.msg:S.turn===me?'🎯 Your shot: pick a square in enemy waters':me>=0?S.players[S.turn].name+' is aiming…':S.players[S.turn].name+' to fire';
+  tb.className='turnbar'+((S.phase==='play'&&S.turn===me)||placing?' mine':'');
+  if(me<0){ // spectators see both fleets' known hits only
+    $('seas').innerHTML=S.players.map((q,k)=>gridHTML('',`<i style="width:12px;height:12px;border-radius:50%;background:${q.color};display:inline-block"></i> ${esc(q.name)}'s waters`,'',i=>cellHTML(q,i,false))).join('');$('below').innerHTML=statusHTML(me);$('how').textContent=howText();return Net.sync()}
+  if(placing){const used=new Set(plan.flat()),prev=sel<FLEET.length&&hov>=0?cellsOf(hov,FLEET[sel][1],vert):null,bad=!prev||prev.some(x=>used.has(x));
+    $('seas').innerHTML=gridHTML('mine','⚓ Your fleet','Tap to place · tap a ship to move it',i=>{const k=plan.findIndex(s=>s&&s.includes(i)),pv=prev&&prev.includes(i);return `<div class="sq" data-p="${i}">${k>=0?'<div class="ship"></div>':''}${pv?`<div class="ship prev${bad?' bad':''}"></div>`:''}</div>`});
+    $('seas').style.gridTemplateColumns='minmax(0,min(470px,calc(var(--avH) - 230px)))';
+    $('below').innerHTML=`<div class="side" style="flex-direction:column;align-items:center"><div class="fleet">${FLEET.map(([n,len],k)=>`<button data-sh="${k}" class="${k===sel?'on':''}${plan[k]?' done':''}"><span>${n}</span><span class="len">${'<i></i>'.repeat(len)}</span></button>`).join('')}</div>
+      <div class="ctl"><button class="secondary" id="rot">↻ Rotate (${vert?'down':'across'})</button><button class="secondary" id="rnd">🎲 Random</button><button class="ghost" id="clr">Clear</button><button class="primary" id="rdy"${plan.filter(Boolean).length===FLEET.length?'':' disabled'}>✅ Ready</button></div></div>`;
+    $('seas').querySelectorAll('[data-p]').forEach(el=>{const i=+el.dataset.p;el.onmouseenter=()=>{hov=i;render()};el.onclick=()=>{const k=plan.findIndex(s=>s&&s.includes(i));if(k>=0){plan[k]=null;sel=k;return render()}
+      if(sel>=FLEET.length)return;const c=cellsOf(i,FLEET[sel][1],vert);if(!c||c.some(x=>new Set(plan.flat()).has(x)))return SFX.play('error');plan[sel]=c;SFX.play('place');sel=FLEET.findIndex((_,k)=>!plan[k]);if(sel<0)sel=FLEET.length;render()}});
+    $('seas').onmouseleave=()=>{hov=-1;render()};
+    $('below').querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{sel=+b.dataset.sh;plan[sel]=null;render()});
+    $('rot').onclick=()=>{vert=!vert;render()};$('rnd').onclick=()=>{plan=randomFleet();sel=FLEET.length;render()};$('clr').onclick=()=>{plan=[];sel=0;render()};
+    $('rdy').onclick=()=>Net.act({a:'place',ships:plan});$('how').textContent=howText();return Net.sync()}
+  $('seas').style.gridTemplateColumns='';$('seas').onmouseleave=null;
+  const can=S.phase==='play'&&S.turn===me,sunkO=O.ships.filter(s=>s.sunk).length,sunkP=P.ships.filter(s=>s.sunk).length;
+  $('seas').innerHTML=gridHTML('mine play','⚓ Your fleet',`${FLEET.length-sunkP} of ${FLEET.length} afloat`,i=>cellHTML(P,i,true))+gridHTML('enemy'+(can?' can':''),'🎯 Enemy waters',`${sunkO} of ${FLEET.length} sunk`,i=>cellHTML(O,i,false));
+  $('seas').querySelectorAll('.enemy [data-f]').forEach(el=>el.onclick=()=>{if(S.phase==='play'&&S.turn===me)Net.act({a:'fire',i:+el.dataset.f})});
+  $('below').innerHTML=statusHTML(me);$('how').textContent=howText();
+  if($('againBtn'))$('againBtn').onclick=()=>Net.act({a:'again'});Net.sync()}
+// One square: your own board shows your ships; enemy waters show only shots (and ships once sunk).
+function cellHTML(q,i,own){const h=q.hits[i],ship=q.ships.find(s=>s.cells&&s.cells.includes(i)),key=q.name+':'+i,isNew=h&&!seenShots[key];if(h)seenShots[key]=1;
+  return `<div class="sq${!own&&!h?' open':''}"${!own&&!h?` data-f="${i}"`:''}>${ship&&(own||ship.sunk||S.phase==='over')?`<div class="ship${ship.sunk?' sunk':''}"></div>`:''}${h?`<div class="mark ${h===2?'hit':'miss'}${isNew&&Object.keys(seenShots).length>1?' new':''}"></div>`:''}</div>`}
+function statusHTML(me){return `<div class="status">${S.players.map((q,k)=>`<span class="pc" style="--c:${q.color}"><i></i>${esc(q.name)}${k===me?' (you)':''}${q.bot?' 🤖':''} <small>${S.phase==='place'?(q.ready?'ready ✓':'placing…'):q.ships.filter(s=>!s.sunk).length+' ships afloat'}</small></span>`).join('')}</div>
+  <p class="msg">${esc(S.msg||'')}</p>${S.phase==='over'&&me>=0?'<div class="ctl"><button class="primary" id="againBtn">🔁 Play again</button></div>':''}`}
+const howText=()=>'Place 5 ships, then take turns firing at enemy waters. '+(S&&S.again?'A hit lets you fire again. ':'')+'Sink the whole enemy fleet to win.';
+addEventListener('keydown',e=>{if((e.key==='r'||e.key==='R')&&S&&S.phase==='place'&&!e.target.closest('input')){vert=!vert;render()}});
+Net.init({game:'battleship',title:'Battleship',min:2,max:2,bots:true,
+  extra:`<div class="gs"><h3>Rules</h3><div class="gsRow"><div><b>Shoot again after a hit</b><small>A hit lets you fire again; a miss passes the turn</small></div><input type="checkbox" class="sw" data-opt="again" checked aria-label="Shoot again after a hit"></div></div>`,
+  result:s=>s.phase==='over'&&s.winner>=0?[s.winner]:null,
+  onStart:(players,o)=>{plan=[];sel=0;start(players,o)},onAction,getState:()=>S,
+  onState:s=>{if(S&&S.phase!=='place'&&s.phase==='place'){plan=[];sel=0}S=s;render()},onResume:s=>{S=s;done()},
+  // Nobody sees an opponent's ships until they are sunk.
+  redact:(s,seat)=>{if(s.phase==='over')return s;s.players.forEach((p,i)=>{if(i!==seat)p.ships=p.ships.map(sh=>sh.sunk?sh:{n:sh.n,cells:[],sunk:false})});return s}});
+</script></body></html>

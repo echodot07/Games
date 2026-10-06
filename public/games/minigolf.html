@@ -35,6 +35,10 @@ button.slot{cursor:pointer}button.slot:not(:disabled):hover{transform:translateX
 main.wrap{padding-top:10px}
 #cv{height:min(calc(var(--avH) - 66px),calc((100vw - var(--dockW) - 32px)*9/16))}
 @media (max-width:700px){#cv{height:min(calc(var(--avH) - 200px),125vw)}}
+.edM{width:min(100%,980px)}.edBar,.edTools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.edBar select,.edBar input,.edPar select{background:#120f20;border:1px solid #4a4166;border-radius:10px;padding:8px;color:var(--text);font-weight:700}.edBar input{flex:1;min-width:120px}
+.edTools button{padding:7px 11px;font-size:.85rem}.edTools button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#edCv{display:block;margin:0 auto;width:min(100%,calc((100dvh - 330px)*900/520));aspect-ratio:900/520;border-radius:12px;cursor:crosshair;touch-action:none;box-shadow:0 8px 24px #0008}
 </style></head><body>
 <header class="top"><div class="brand"><i>⛳</i> Minigolf</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
 <main class="wrap">
@@ -51,7 +55,7 @@ main.wrap{padding-top:10px}
 <div class="panel sc"><table class="scores" id="card"></table></div></main>
 <script src="vendor/three.min.js"></script><script src="common.js"></script><script src="net.js"></script><script>
 // ---------- Course data (2D top-down units: x 0..900, z 0..520) ----------
-const HOLES=[
+const FRONT=[
  {name:'Warm-up',par:2,start:[120,260],cup:[780,260],walls:[[440,0,30,150],[440,370,30,150]],hills:[{x:290,z:260,r:70,h:14}]},
  {name:'Dogleg',par:3,start:[120,430],cup:[790,100],walls:[[0,250,620,30]],hills:[{x:770,z:330,r:90,h:22}]},
  {name:'Sand Trap',par:3,start:[100,260],cup:[800,260],walls:[[300,0,30,120],[300,400,30,120],[600,0,30,120],[600,400,30,120]],sand:[[330,140,240,240]]},
@@ -59,7 +63,20 @@ const HOLES=[
  {name:'Zigzag',par:4,start:[110,440],cup:[815,440],walls:[[240,0,30,370],[480,150,30,370],[700,0,30,370]],hills:[{x:365,z:110,r:70,h:18},{x:600,z:430,r:60,h:16}]},
  {name:'The Bridge',par:3,start:[110,260],cup:[800,260],walls:[[250,178,400,14],[250,328,400,14]],water:[[250,0,400,178],[250,342,400,178]],ramps:[{x:250,z:192,w:400,d:136,h:55}]},
 ];
-HOLES.forEach(h=>{h.walls=h.walls||[];h.sand=h.sand||[];h.water=h.water||[];h.hills=h.hills||[];h.ramps=h.ramps||[]});
+const BACK=[
+ {name:'Narrow Pass',par:3,start:[100,260],cup:[800,260],water:[[300,0,300,212],[300,308,300,212]],hills:[{x:800,z:260,r:80,h:-10}]},
+ {name:'Gatekeeper',par:3,start:[100,260],cup:[800,130],walls:[[250,0,30,200],[250,320,30,200],[560,170,30,350]],hills:[{x:420,z:260,r:70,h:16}]},
+ {name:'Twin Peaks',par:3,start:[100,260],cup:[810,260],hills:[{x:330,z:170,r:90,h:26},{x:330,z:350,r:90,h:26},{x:600,z:260,r:100,h:30}]},
+ {name:'S-Bend',par:4,start:[100,85],cup:[800,440],walls:[[0,170,650,25],[250,340,650,25]]},
+ {name:'Dunes',par:3,start:[100,260],cup:[820,260],sand:[[220,40,140,440],[560,40,140,440]],hills:[{x:460,z:260,r:80,h:-14}]},
+ {name:'Grand Finale',par:4,start:[100,260],cup:[810,260],walls:[[300,0,30,190],[300,330,30,190],[640,150,30,90],[640,280,30,90]],water:[[680,0,220,110],[680,410,220,110]],ramps:[{x:330,z:200,w:280,d:120,h:30}],hills:[{x:810,z:260,r:70,h:-10}]},
+];
+const normHole=h=>({name:String(h.name||'Custom').slice(0,24),par:Math.max(2,Math.min(6,+h.par||3)),start:h.start,cup:h.cup,walls:h.walls||[],sand:h.sand||[],water:h.water||[],hills:h.hills||[],ramps:h.ramps||[]});
+FRONT.forEach((x,i)=>FRONT[i]=normHole(x));BACK.forEach((x,i)=>BACK[i]=normHole(x));
+const CRS=()=>(G&&G.course)||FRONT;
+// Holes made in the editor live in this browser.
+function customHoles(){try{return(JSON.parse(localStorage.getItem('mgCustom')||'[]')||[]).filter(x=>x&&x.start&&x.cup).map(normHole)}catch{return[]}}
+function saveCustom(list){try{localStorage.setItem('mgCustom',JSON.stringify(list))}catch{}}
 const W=900,H=520,R=7,CUP=12,MAXS=10,SLOPE=.24;
 function heightAt(hole,x,z){let h=0;for(const k of hole.hills){const d2=((x-k.x)**2+(z-k.z)**2)/(k.r*k.r);if(d2<9)h+=k.h*Math.exp(-d2*2)}
   for(const r of hole.ramps)if(x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)h+=r.h*Math.sin(Math.PI*(x-r.x)/r.w);return h}
@@ -67,9 +84,10 @@ const inRect=(x,y,[rx,ry,rw,rh])=>x>=rx&&x<=rx+rw&&y>=ry&&y<=ry+rh;
 let G=null,shownOver=false;
 const myTurn=()=>G&&!G.done&&!G.moving&&!G.ball.sunk&&G.pi===Net.mySeat();
 // ---------- Host game logic ----------
-function start(players){G={players:players.map(p=>({name:p.name,uid:p.uid,color:p.color})),hole:0,pi:0,scores:players.map(()=>HOLES.map(()=>null)),done:false,moving:false,msg:'',event:null,eventN:0,
+function start(players,o){o=o||{};const mine=customHoles();const course=o.course==='back'?BACK:o.course==='all'?FRONT.concat(BACK):o.course==='custom'&&mine.length?mine:FRONT;
+  G={course:JSON.parse(JSON.stringify(course)),opts:o,players:players.map(p=>({name:p.name,uid:p.uid,color:p.color})),hole:0,pi:0,scores:players.map(()=>course.map(()=>null)),done:false,moving:false,msg:'',event:null,eventN:0,
   inv:players.map(()=>[]),pending:players.map(()=>({})),fx:{},pups:[],pupN:0};shownOver=false;startPlayer()}
-function startPlayer(){const h=HOLES[G.hole];G.ball={x:h.start[0],y:h.start[1],vx:0,vy:0,last:[...h.start],strokes:0,sunk:false};G.moving=false;
+function startPlayer(){const h=CRS()[G.hole];G.ball={x:h.start[0],y:h.start[1],vx:0,vy:0,last:[...h.start],strokes:0,sunk:false};G.moving=false;
   // Sabotage aimed at this player lands now; help power-ups only last for the turn they are used.
   G.fx=G.pending[G.pi]||{};G.pending[G.pi]={};spawnPups();
   const hit=Object.keys(G.fx).map(k=>PUPS[k].ic+' '+PUPS[k].n).join(', ');
@@ -88,7 +106,7 @@ const PUPS={
 };
 const PKEYS=Object.keys(PUPS),MAXP=4;
 const cupR=fx=>CUP*(fx.big?2:1)*(fx.tiny?.55:1);
-function spawnPups(){const h=HOLES[G.hole],out=[];let guard=0;
+function spawnPups(){const h=CRS()[G.hole],out=[];let guard=0;
   while(out.length<3&&guard++<500){const x=60+Math.random()*(W-120),y=40+Math.random()*(H-80);
     const bad=h.walls.some(q=>inRect(x,y,[q[0]-18,q[1]-18,q[2]+36,q[3]+36]))||h.water.some(q=>inRect(x,y,[q[0]-12,q[1]-12,q[2]+24,q[3]+24]))||Math.hypot(x-h.cup[0],y-h.cup[1])<70||Math.hypot(x-h.start[0],y-h.start[1])<60||out.some(p=>Math.hypot(p.x-x,p.y-y)<90);
     if(!bad)out.push({x,y,id:++G.pupN})}
@@ -129,24 +147,24 @@ function physStep(h,ball,fx,onSub){const sp=Math.hypot(ball.vx,ball.vy),n=Math.c
   return 'moving';
 }
 function step(){
-  const h=HOLES[G.hole],ball=G.ball,res=physStep(h,ball,G.fx||{},grabCheck);
+  const h=CRS()[G.hole],ball=G.ball,res=physStep(h,ball,G.fx||{},grabCheck);
   if(res==='sunk'){ball.sunk=true;ball.vx=ball.vy=0;G.moving=false;return holed()}
-  if(res==='water'){ball.strokes++;[ball.x,ball.y]=ball.last||HOLES[G.hole].start;ball.vx=ball.vy=0;G.moving=false;G.msg='Splash! +1 penalty stroke.';event('💦 Splash!');return afterShot()}
+  if(res==='water'){ball.strokes++;[ball.x,ball.y]=ball.last||CRS()[G.hole].start;ball.vx=ball.vy=0;G.moving=false;G.msg='Splash! +1 penalty stroke.';event('💦 Splash!');return afterShot()}
   if(res==='stopped'){ball.vx=ball.vy=0;G.moving=false;afterShot()}
   Net.sync();
 }
 // Preview for the Guide Line: same physics, run ahead on a copy of the ball.
-function simPath(ax,az,power){const h=HOLES[G.hole],fx=G.fx||{},p=Math.min(8+power*162,170)/170*17,b={x:G.ball.x,y:G.ball.y,vx:ax*p,vy:az*p},pts=[];
+function simPath(ax,az,power){const h=CRS()[G.hole],fx=G.fx||{},p=Math.min(8+power*162,170)/170*17,b={x:G.ball.x,y:G.ball.y,vx:ax*p,vy:az*p},pts=[];
   for(let i=0;i<1400;i++){const res=physStep(h,b,fx);if(i%4===0||res!=='moving')pts.push(new THREE.Vector3(b.x-W/2,heightAt(h,b.x,b.y)+2.5,b.y-H/2));if(res!=='moving')break}return pts}
 function afterShot(){if(G.ball.strokes>=MAXS){G.msg='Stroke limit reached. Picking up with '+MAXS+'.';G.scores[G.pi][G.hole]=MAXS;render();return setTimeout(nextPlayer,1400)}if(!G.msg)G.msg=G.players[G.pi].name+', shot '+(G.ball.strokes+1)+'.';render()}
-function holed(){const s=G.ball.strokes,d=s-HOLES[G.hole].par;G.scores[G.pi][G.hole]=s;
+function holed(){const s=G.ball.strokes,d=s-CRS()[G.hole].par;G.scores[G.pi][G.hole]=s;
   const names={'-3':'Albatross!','-2':'Eagle!','-1':'Birdie!','0':'Par','1':'Bogey','2':'Double bogey'};const title=s===1?'⛳ Hole in one!':(names[d]||'+'+d);
   G.msg=G.players[G.pi].name+' sinks it in '+s+'. '+title;event(title);render();setTimeout(nextPlayer,1800)}
 function nextPlayer(){G.pi++;if(G.pi<G.players.length)return startPlayer();G.pi=0;G.hole++;
-  if(G.hole<HOLES.length)return startPlayer();G.hole=HOLES.length-1;G.done=true;render()}
+  if(G.hole<CRS().length)return startPlayer();G.hole=CRS().length-1;G.done=true;render()}
 function onAction(seat,a){
   if(!G)return;
-  if(a.a==='again'&&G.done&&Net.isHost)return start(G.players);
+  if(a.a==='again'&&G.done&&Net.isHost)return start(G.players,G.opts);
   if(a.a==='shoot'&&seat===G.pi&&!G.moving&&!G.ball.sunk&&!G.done)shoot(+a.dx,+a.dy);
   if(a.a==='use')usePup(seat,+a.slot,+a.target);
 }
@@ -178,7 +196,7 @@ let course=null,builtHole=-1,flag=null,cupMeshes=[];
 const boxTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,128,128);g.addColorStop(0,'#b86bff');g.addColorStop(1,'#5a2bd6');x.fillStyle=g;x.fillRect(0,0,128,128);x.strokeStyle='#ffd23f';x.lineWidth=10;x.strokeRect(5,5,118,118);x.fillStyle='#fff';x.font='900 84px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('?',64,70);return new THREE.CanvasTexture(c)})();
 const pupGroup=new THREE.Group();scene.add(pupGroup);let pupKey='';
 function syncPups(){const key=G.hole+':'+(G.pups||[]).map(p=>p.id).join(',');if(key===pupKey)return;pupKey=key;
-  while(pupGroup.children.length)pupGroup.remove(pupGroup.children[0]);const h=HOLES[G.hole];
+  while(pupGroup.children.length)pupGroup.remove(pupGroup.children[0]);const h=CRS()[G.hole];
   (G.pups||[]).forEach(p=>{const m=new THREE.Mesh(new THREE.BoxGeometry(16,16,16),new THREE.MeshStandardMaterial({map:boxTex,roughness:.4,emissive:'#3a1a70',emissiveIntensity:.4}));m.castShadow=true;m.userData.base=heightAt(h,p.x,p.y)+20;m.position.set(p.x-W/2,m.userData.base,p.y-H/2);pupGroup.add(m)})}
 const guideLine=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({color:'#ffffff',size:5,transparent:true,opacity:.95,depthTest:false}));guideLine.renderOrder=6;guideLine.visible=false;scene.add(guideLine);let guideKey='';
 const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.6,...o});
@@ -187,7 +205,7 @@ function wallBox(x,z,w,d,y0=0){const g=new THREE.Group(),b=new THREE.Mesh(new TH
   const c=new THREE.Mesh(new THREE.BoxGeometry(w+2,5,d+2),CAP);c.position.set(b.position.x,y0+WALL_H+2,b.position.z);c.castShadow=true;g.add(b,c);return g}
 function stripes(){const c=document.createElement('canvas');c.width=64;c.height=64;const x=c.getContext('2d');x.fillStyle='#96dc2c';x.fillRect(0,0,64,64);x.fillStyle='#8bd024';x.fillRect(0,0,32,64);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(14,1);return t}
 function buildHole(idx){
-  if(course)scene.remove(course);course=new THREE.Group();const h=HOLES[idx];builtHole=idx;
+  if(course)scene.remove(course);course=new THREE.Group();const h=CRS()[idx];builtHole=idx;
   // Fairway follows the height map (hills, dips and the bridge ramp).
   const g=new THREE.PlaneGeometry(W,H,180,104);g.rotateX(-Math.PI/2);const p=g.attributes.position;
   for(let i=0;i<p.count;i++)p.setY(i,heightAt(h,p.getX(i)+W/2,p.getZ(i)+H/2));g.computeVertexNormals();
@@ -219,7 +237,7 @@ let yawOff=0,overview=false;const camPos=new THREE.Vector3(0,600,700),camLook=ne
 const disp={x:0,y:0,h:0,init:false};
 function ballWorld(){return new THREE.Vector3(disp.x-W/2,disp.h+R,disp.y-H/2)}
 function updateCamera(){
-  const h=HOLES[G.hole];let target,look;
+  const h=CRS()[G.hole];let target,look;
   if(overview){target=new THREE.Vector3(0,720,560);look=new THREE.Vector3(0,0,20)}
   else{const yaw=Math.atan2(h.cup[1]-disp.y,h.cup[0]-disp.x)+yawOff,dx=Math.cos(yaw),dz=Math.sin(yaw),b=ballWorld();
     target=new THREE.Vector3(b.x-dx*210,b.y+135,b.z-dz*210);look=new THREE.Vector3(b.x+dx*90,b.y,b.z+dz*90)}
@@ -251,7 +269,7 @@ function golfSfx(){if(!G||!G.ball)return;const me=Net.mySeat(),b=G.ball,s={st:b.
 function frame(){
   requestAnimationFrame(frame);resize();if(!G)return renderer.render(scene,camera);
   golfSfx();if(builtHole!==G.hole){buildHole(G.hole);disp.init=false;yawOff=0}
-  const h=HOLES[G.hole],b=G.ball;
+  const h=CRS()[G.hole],b=G.ball;
   // Smoothly follow the host's ball position (everyone but the host receives ~25 updates a second).
   if(!disp.init||Net.isHost){disp.x=b.x;disp.y=b.y;disp.init=true}else{disp.x+=(b.x-disp.x)*.35;disp.y+=(b.y-disp.y)*.35}
   const ox=ballMesh.position.x,oz=ballMesh.position.z;disp.h=heightAt(h,disp.x,disp.y);const bw=ballWorld();ballMesh.position.copy(bw);ballMesh.visible=!b.sunk;
@@ -281,23 +299,64 @@ function renderPups(me){
   const fx=G.fx||{};$('fxbar').innerHTML=G.done?'':Object.keys(fx).filter(k=>fx[k]&&PUPS[k]).map(k=>{const P=PUPS[k],from=P.help?'':' from '+esc(typeof fx[k]==='string'?fx[k]:fx[k].from||'');return `<span class="${P.help?'good':'bad'}">${P.ic} ${P.n}${from}</span>`}).join('');
 }
 function render(){
-  const h=HOLES[G.hole],p=G.players[G.pi],me=Net.mySeat(),mine=G.pi===me&&!G.done;
-  $('holeLbl').innerHTML=`Hole ${G.hole+1}/${HOLES.length} · Par ${h.par}<small>${esc(h.name)}</small>`;
+  const h=CRS()[G.hole],p=G.players[G.pi],me=Net.mySeat(),mine=G.pi===me&&!G.done;
+  $('holeLbl').innerHTML=`Hole ${G.hole+1}/${CRS().length} · Par ${h.par}<small>${esc(h.name)}</small>`;
   $('strokeLbl').innerHTML=`${esc(p.name)}<small>Strokes: ${G.ball.strokes}</small>`;
   const tb=$('turnbar');tb.innerHTML=G.done?'Round complete':mine?(G.moving?'Rolling…':'Your shot!<small>Drag back and release</small>'):`${esc(p.name)} is putting`;tb.classList.toggle('mine',mine&&!G.moving);
   cv.classList.toggle('mine',myTurn());$('hint').hidden=!myTurn();
   renderPups(me);
   $('msg').textContent=G.msg;
-  const par=HOLES.reduce((a,x)=>a+x.par,0);
-  $('card').innerHTML='<tr><th>Player</th>'+HOLES.map((_,i)=>`<th>${i+1}</th>`).join('')+'<th>Total</th><th>Items</th></tr><tr class="muted"><td>Par</td>'+HOLES.map(x=>`<td>${x.par}</td>`).join('')+`<td>${par}</td><td></td></tr>`+
-    G.players.map((q,i)=>{let t=0,pp=0;const cells=G.scores[i].map((s,k)=>{if(s!==null){t+=s;pp+=HOLES[k].par}return `<td class="${s===null?'':s<HOLES[k].par?'under':s>HOLES[k].par?'over':''}">${s??''}</td>`}).join('');return `<tr class="${i===G.pi&&!G.done?'active':''}"><td style="color:${q.color};font-weight:800">${esc(q.name)}${i===me?' (you)':''}</td>${cells}<td><b>${t}</b>${pp?` <small class="muted">(${t-pp>0?'+':''}${t-pp})</small>`:''}</td><td class="inv" title="${(G.inv&&G.inv[i]||[]).map(k=>PUPS[k].n).join(', ')}">${(G.inv&&G.inv[i]||[]).map(k=>PUPS[k].ic).join('')||'<span class="muted">–</span>'}</td></tr>`}).join('');
+  const par=CRS().reduce((a,x)=>a+x.par,0);
+  $('card').innerHTML='<tr><th>Player</th>'+CRS().map((_,i)=>`<th>${i+1}</th>`).join('')+'<th>Total</th><th>Items</th></tr><tr class="muted"><td>Par</td>'+CRS().map(x=>`<td>${x.par}</td>`).join('')+`<td>${par}</td><td></td></tr>`+
+    G.players.map((q,i)=>{let t=0,pp=0;const cells=G.scores[i].map((s,k)=>{if(s!==null){t+=s;pp+=CRS()[k].par}return `<td class="${s===null?'':s<CRS()[k].par?'under':s>CRS()[k].par?'over':''}">${s??''}</td>`}).join('');return `<tr class="${i===G.pi&&!G.done?'active':''}"><td style="color:${q.color};font-weight:800">${esc(q.name)}${i===me?' (you)':''}</td>${cells}<td><b>${t}</b>${pp?` <small class="muted">(${t-pp>0?'+':''}${t-pp})</small>`:''}</td><td class="inv" title="${(G.inv&&G.inv[i]||[]).map(k=>PUPS[k].n).join(', ')}">${(G.inv&&G.inv[i]||[]).map(k=>PUPS[k].ic).join('')||'<span class="muted">–</span>'}</td></tr>`}).join('');
   if(G.done&&!shownOver){shownOver=true;const tot=G.players.map((q,i)=>({q,t:G.scores[i].reduce((a,b)=>a+b,0)})).sort((a,b)=>a.t-b.t);
     modal(`<h2>${esc(tot[0].q.name)} wins!</h2><p>Course par is ${par}.</p><table class="scores">${tot.map((x,i)=>`<tr><td>${i+1}. ${esc(x.q.name)}</td><td>${x.t} (${x.t-par>0?'+':''}${x.t-par})</td></tr>`).join('')}</table>${Net.isHost?'<button class="primary wide" id="again">Play again</button>':'<p class="muted">Waiting for the host…</p>'}<a class="ghost wide" href="/">Back to menu</a>`);const ag=$('again');if(ag)ag.onclick=()=>{closeModal();Net.act({a:'again'})}}
   if(!G.done&&shownOver){shownOver=false;closeModal()}
   Net.sync();
 }
-Net.init({game:'minigolf',title:'Minigolf',min:1,max:4,
-  onStart:players=>start(players),onAction,getState:()=>G,
+// Hole editor: draw walls, water and sand, drop hills and valleys, place the tee and the cup. Saved in this browser.
+function openEditor(){let list=customHoles(),cur=list.length?0:-1,tool='wall',drag=null;
+  const blank=()=>normHole({name:'Hole '+(list.length+1),par:3,start:[100,260],cup:[800,260]});if(cur<0){list.push(blank());cur=0}
+  const root=document.createElement('div');root.className='modal-back';root.style.zIndex=9800;
+  root.innerHTML=`<div class="modal edM"><h2 style="margin:0 0 6px">🛠️ Hole editor</h2>
+    <div class="edBar"><select id="edPick" aria-label="Hole"></select><button class="ghost" id="edNew">+ New hole</button><button class="ghost" id="edDel">🗑 Delete</button>
+      <input id="edName" maxlength="24" aria-label="Hole name"><label class="edPar">Par <select id="edPar">${[2,3,4,5,6].map(n=>`<option>${n}</option>`).join('')}</select></label></div>
+    <div class="edTools">${[['start','⛳ Tee'],['cup','🕳️ Cup'],['wall','🧱 Wall'],['water','💧 Water'],['sand','🏖️ Sand'],['hill','⛰️ Hill'],['valley','🕳 Valley'],['erase','🧽 Erase']].map(([k,t])=>`<button class="ghost${k===tool?' on':''}" data-tool="${k}">${t}</button>`).join('')}</div>
+    <canvas id="edCv" width="900" height="520"></canvas>
+    <p class="muted" style="font-size:.8rem;margin:6px 0">Drag to draw walls, water and sand. Click to place the tee, the cup, hills and valleys. Erase removes what you click.</p>
+    <div class="row" style="justify-content:flex-end"><button class="ghost" id="edClose">Close</button><button class="primary" id="edSave">💾 Save holes</button></div></div>`;
+  document.body.append(root);const cv=root.querySelector('#edCv'),cx=cv.getContext('2d');
+  const H0=()=>list[cur];
+  const pick=()=>{root.querySelector('#edPick').innerHTML=list.map((x,i)=>`<option value="${i}"${i===cur?' selected':''}>${i+1}. ${esc(x.name)}</option>`).join('');root.querySelector('#edName').value=H0().name;root.querySelector('#edPar').value=H0().par;draw()};
+  function draw(rect){const x=H0();cx.fillStyle='#4caf50';cx.fillRect(0,0,900,520);
+    for(let i=0;i<900;i+=60){cx.fillStyle=(i/60)%2?'#4caf50':'#52b556';cx.fillRect(i,0,60,520)}
+    x.hills.forEach(k=>{const g=cx.createRadialGradient(k.x,k.z,4,k.x,k.z,k.r*1.5);g.addColorStop(0,k.h>0?'#2e7d32cc':'#1b5e2088');g.addColorStop(1,'#0000');cx.fillStyle=g;cx.beginPath();cx.arc(k.x,k.z,k.r*1.5,0,7);cx.fill();cx.fillStyle='#fff';cx.font='bold 14px system-ui';cx.textAlign='center';cx.fillText(k.h>0?'⛰️':'🕳',k.x,k.z+5)});
+    x.sand.forEach(q=>{cx.fillStyle='#e8d29a';cx.fillRect(...q)});x.water.forEach(q=>{cx.fillStyle='#2f8fd6';cx.fillRect(...q)});x.walls.forEach(q=>{cx.fillStyle='#c46a2a';cx.fillRect(...q);cx.strokeStyle='#7a3a12';cx.strokeRect(...q)});
+    x.ramps.forEach(q=>{cx.fillStyle='#8b6b4a99';cx.fillRect(q.x,q.z,q.w,q.d)});
+    cx.fillStyle='#fff';cx.beginPath();cx.arc(x.start[0],x.start[1],9,0,7);cx.fill();cx.font='bold 13px system-ui';cx.fillText('TEE',x.start[0],x.start[1]-14);
+    cx.fillStyle='#111';cx.beginPath();cx.arc(x.cup[0],x.cup[1],CUP,0,7);cx.fill();cx.fillStyle='#e5484d';cx.fillRect(x.cup[0]-1,x.cup[1]-40,3,40);cx.beginPath();cx.moveTo(x.cup[0]+2,x.cup[1]-40);cx.lineTo(x.cup[0]+24,x.cup[1]-33);cx.lineTo(x.cup[0]+2,x.cup[1]-26);cx.fill();
+    if(rect){cx.strokeStyle='#fff';cx.setLineDash([6,4]);cx.strokeRect(...rect);cx.setLineDash([])}}
+  const pt=e=>{const b=cv.getBoundingClientRect();return[Math.round((e.clientX-b.left)*900/b.width),Math.round((e.clientY-b.top)*520/b.height)]};
+  const norm=(a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1])];
+  cv.onpointerdown=e=>{const p=pt(e),x=H0();
+    if(tool==='start')x.start=p;else if(tool==='cup')x.cup=p;else if(tool==='hill'||tool==='valley')x.hills.push({x:p[0],z:p[1],r:80,h:tool==='hill'?22:-14});
+    else if(tool==='erase'){const hit=q=>inRect(p[0],p[1],q);for(const k of['walls','water','sand']){const i=x[k].findIndex(hit);if(i>=0){x[k].splice(i,1);return draw()}}const j=x.hills.findIndex(k=>Math.hypot(k.x-p[0],k.z-p[1])<k.r);if(j>=0)x.hills.splice(j,1)}
+    else{drag=p;cv.setPointerCapture(e.pointerId)}draw()};
+  cv.onpointermove=e=>{if(drag)draw(norm(drag,pt(e)))};
+  cv.onpointerup=e=>{if(!drag)return;const q=norm(drag,pt(e));drag=null;if(q[2]>8&&q[3]>8)H0()[tool==='wall'?'walls':tool].push(q);draw()};
+  root.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;root.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('on',x===b))});
+  root.querySelector('#edPick').onchange=e=>{cur=+e.target.value;pick()};
+  root.querySelector('#edName').oninput=e=>{H0().name=e.target.value||'Custom';root.querySelector('#edPick').options[cur].textContent=(cur+1)+'. '+H0().name};
+  root.querySelector('#edPar').onchange=e=>{H0().par=+e.target.value};
+  root.querySelector('#edNew').onclick=()=>{if(list.length>=9)return Net.toast('You can save up to 9 holes.');list.push(blank());cur=list.length-1;pick()};
+  root.querySelector('#edDel').onclick=()=>{list.splice(cur,1);if(!list.length)list.push(blank());cur=Math.min(cur,list.length-1);pick()};
+  root.querySelector('#edSave').onclick=()=>{saveCustom(list);Net.toast('Saved '+list.length+' hole'+(list.length>1?'s':'')+'. Pick "My custom holes" to play them.');const c=document.getElementById('mgCount');if(c)c.textContent='You have '+list.length+' custom hole'+(list.length>1?'s':'')+' saved in this browser.'};
+  root.querySelector('#edClose').onclick=()=>root.remove();pick()}
+Net.init({game:'minigolf',result:s=>{if(!s.done)return null;const t=s.players.map((q,i)=>s.scores[i].reduce((a,b)=>a+(b||0),0)),m=Math.min(...t);return t.map((v,i)=>v===m?i:-1).filter(i=>i>=0)},title:'Minigolf',min:1,max:4,
+  onStart:(players,o)=>start(players,o),onAction,
+  extra:`<div class="gs"><h3>Course</h3><div class="gsRow"><div><b>Course</b><small>Pick the holes to play, or build your own</small></div><select data-opt="course" aria-label="Course"><option value="front">Front 6 (classic)</option><option value="back">Back 6 (new holes)</option><option value="all">All 12 holes</option><option value="custom">My custom holes</option></select></div>
+    <button type="button" class="ghost wide" id="mgEdit" style="margin-top:8px">🛠️ Open the hole editor</button><p class="muted" id="mgCount" style="font-size:.8rem;margin:6px 0 0"></p></div>`,
+  onLobby:el=>{const b=el.querySelector('#mgEdit');if(b)b.onclick=openEditor;const c=el.querySelector('#mgCount');if(c){const n=customHoles().length;c.textContent=n?'You have '+n+' custom hole'+(n>1?'s':'')+' saved in this browser.':'No custom holes yet. Build some in the editor.'}},getState:()=>G,
   onState:s=>{G=s;if(!G.fx)G.fx={};render()},
   onResume:s=>{G=s;if(!G.inv){G.inv=G.players.map(()=>[]);G.pending=G.players.map(()=>({}));G.fx={};G.pups=[];G.pupN=0}if(G.ball.sunk)nextPlayer();else render()}});
 </script></body></html>

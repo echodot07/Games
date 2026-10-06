@@ -6,7 +6,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "test": "node --test",
+    "check": "node --check server.js && node --check lib/career.js && node --check public/games/common.js && node --check public/games/net.js && node --check public/games/game-registry.js && node --check public/games/mancala-rules.js"
   },
   "engines": {
     "node": ">=18"

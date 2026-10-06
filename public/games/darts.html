@@ -30,6 +30,7 @@ canvas.mine{cursor:none}
 main.wrap{padding-top:10px;padding-bottom:0}
 .layout{grid-template-columns:minmax(0,min(600px,calc(var(--avH) - 190px))) 340px;gap:60px}
 @media (max-width:980px){.layout{gap:12px}.hint{display:none}.layout>div:first-child{width:min(100%,calc(var(--avH) - 300px));margin:0 auto}.sign{margin-bottom:8px}}
+.scores td.mk{text-align:center;font-weight:900;font-size:1.05rem}.scores td.mk.closed{color:#5fd39a}
 </style></head><body>
 <header class="top"><div class="brand"><i>🎯</i> Darts</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
 <main class="wrap"><div class="layout"><div><div class="sign" id="turnbar"></div><div class="cabinet"><div class="inner"><canvas id="cv" width="700" height="700" aria-label="Dartboard. On your turn, move to aim and click to throw."></canvas></div></div><p class="hint">On your turn, move to aim. Your hand wobbles, so time your click. Three darts per turn.</p></div>
@@ -80,8 +81,20 @@ cv.addEventListener('pointerdown',e=>{Object.assign(aim,toCanvas(e),{inside:true
 cv.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')throwDart()});
 function throwDart(){if(!myTurn())return;const w=wobble(performance.now()),g=()=>(Math.random()+Math.random()-1)*6;Net.act({a:'throw',x:aim.x+w.x+g(),y:aim.y+w.y+g()})}
 // Host logic
+function clockThrow(s,p){const{n,m}=hitOf(s),want=p.left>20?25:p.left;S.cur.push(s.l);
+  if(n===want&&m){p.left=Math.min(22,p.left+(want===25?1:m));S.msg=s.l+'! '+(p.left>21?'':'Next: '+(p.left>20?'the bull':p.left)+'.')}else S.msg=s.v?s.l+'. Still need '+(want===25?'the bull':want)+'.':'Missed the board.';
+  if(p.left>21){S.phase='over';p.wins=(p.wins||0)+1;S.winner=S.turn;S.msg=p.name+' goes all the way round the clock! 🎉';return render()}
+  if(S.cur.length===3)return endTurn();render()}
+function cricketThrow(s,p){const{n,m}=hitOf(s);S.cur.push(s.l);let pts=0,txt='';
+  if(CRICKET.includes(n)){for(let k=0;k<m;k++){if(p.marks[n]<3)p.marks[n]++;else if(S.players.some(q=>q!==p&&q.marks[n]<3)){p.score=(p.score||0)+n;pts+=n}}
+    txt=s.l+(p.marks[n]>=3?' · '+(n===25?'Bull':n)+' closed':'')+(pts?' · +'+pts:'')}else txt=s.v?s.l+' doesn\'t count in Cricket.':'Missed the board.';
+  p.left=p.score||0;S.msg=txt;
+  const closed=q=>CRICKET.every(k=>q.marks[k]>=3);
+  if(closed(p)&&S.players.every(q=>q===p||(p.score||0)>=(q.score||0))){S.phase='over';p.wins=(p.wins||0)+1;S.winner=S.turn;S.msg=p.name+' closes everything and wins Cricket! 🎉';return render()}
+  if(S.cur.length===3)return endTurn();render()}
 function hostThrow(x,y){
   const s=scoreAt(x,y),p=S.players[S.turn];S.darts.push({x,y,c:p.color});S.aim=null;
+  if(S.mode==='clock')return clockThrow(s,p);if(S.mode==='cricket')return cricketThrow(s,p);
   const left=p.left-s.v;S.cur.push(s.l);
   if(left<0||(S.dbl&&(left===1||(left===0&&!s.dbl)))){S.msg='Bust! Score goes back to '+S.turnStart+'.';p.left=S.turnStart;return endTurn()}
   p.left=left;
@@ -89,10 +102,14 @@ function hostThrow(x,y){
   S.msg=s.v?s.l+' · '+s.v+' points':'Missed the board.';
   if(S.cur.length===3)return endTurn();render();
 }
-function endTurn(){const p=S.players[S.turn];p.history.push(S.turnStart-p.left);S.phase='between';render();clearTimeout(nextT);nextT=setTimeout(()=>{if(S.phase==='between')nextPlayer()},3000)}
+function endTurn(){const p=S.players[S.turn];p.history.push(S.mode==='clock'?p.left-S.turnStart:S.mode==='cricket'?(p.score||0)-S.turnStart:S.turnStart-p.left);S.phase='between';render();clearTimeout(nextT);nextT=setTimeout(()=>{if(S.phase==='between')nextPlayer()},3000)}
 function nextPlayer(){clearTimeout(nextT);S.turn=(S.turn+1)%S.players.length;beginTurn()}
 function beginTurn(){const p=S.players[S.turn];S.cur=[];S.darts=[];S.aim=null;S.turnStart=p.left;S.phase='throw';S.msg=p.name+' to throw.';render()}
-function start(players,o){S={mode:+o.mode||301,dbl:o.dbl===true,players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,left:+o.mode||301,history:[],wins:p.wins||0})),turn:0,darts:[],cur:[],winner:-1};shownOver=false;beginTurn()}
+const CRICKET=[20,19,18,17,16,15,25],MODE_NAME={301:'301',501:'501',clock:'Around the Clock',cricket:'Cricket'};
+// Number and multiplier from a scored dart: 'T20' → 20×3, 'Bull' → 25×2, '25' → 25×1.
+function hitOf(s){if(s.l==='Miss')return{n:0,m:0};if(s.l==='Bull')return{n:25,m:2};if(s.l==='25')return{n:25,m:1};const k=s.l[0];return k==='T'?{n:+s.l.slice(1),m:3}:k==='D'?{n:+s.l.slice(1),m:2}:{n:+s.l,m:1}}
+function start(players,o){const mode=['clock','cricket'].includes(o.mode)?o.mode:+o.mode||301;
+  S={mode,dbl:o.dbl===true&&typeof mode==='number',players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,left:mode==='clock'?1:mode==='cricket'?0:mode,marks:mode==='cricket'?Object.fromEntries(CRICKET.map(n=>[n,0])):null,history:[],wins:p.wins||0})),turn:0,darts:[],cur:[],winner:-1};shownOver=false;beginTurn()}
 function onAction(seat,a){
   if(!S)return;
   if(a.a==='again'&&S.phase==='over'&&Net.isHost)return start(S.players,{mode:S.mode,dbl:S.dbl});
@@ -112,16 +129,19 @@ function render(){sfx();
   const p=S.players[S.turn],me=Net.mySeat(),mine=S.turn===me;
   $('turnbar').textContent=S.phase==='over'?'Game over':mine?(S.phase==='throw'?'Your turn: throw!':'Your turn is over'):p.name+' is throwing';$('turnbar').classList.toggle('mine',mine&&S.phase==='throw');cv.classList.toggle('mine',myTurn());
   $('who').textContent=p.name+(S.phase==='throw'?' · dart '+(S.cur.length+1)+' of 3':'');$('who').style.color=p.color;
-  $('left').textContent=p.left;$('throws').innerHTML=[0,1,2].map(i=>`<span class="${S.cur[i]&&S.cur[i]!=='Miss'?'hit':''}">${S.cur[i]?'🎯 '+esc(S.cur[i]):'–'}</span>`).join('');
+  $('left').textContent=S.mode==='clock'?(p.left>20?'Bull':p.left):S.mode==='cricket'?(p.score||0)+' pts':p.left;$('throws').innerHTML=[0,1,2].map(i=>`<span class="${S.cur[i]&&S.cur[i]!=='Miss'?'hit':''}">${S.cur[i]?'🎯 '+esc(S.cur[i]):'–'}</span>`).join('');
   $('msg').textContent=S.msg;$('nextBtn').hidden=!(S.phase==='between'&&mine);
-  $('board').innerHTML='<tr><th>Player</th><th>Left</th><th>Avg</th><th>Wins</th></tr>'+S.players.map((q,i)=>`<tr class="${i===S.turn?'active':''}"><td style="color:${q.color};font-weight:800">${esc(q.name)}${i===me?' (you)':''}</td><td>${q.left}</td><td>${q.history.length?(q.history.reduce((a,b)=>a+b,0)/q.history.length).toFixed(1):'–'}</td><td>${q.wins||0}</td></tr>`).join('')+`<tr><td colspan="4" class="muted" style="text-align:center">${S.mode}${S.dbl?' · double out':''}</td></tr>`;
+  const mk=v=>['','/','✕','Ⓧ'][Math.min(3,v)]||'';
+  if(S.mode==='cricket')$('board').innerHTML='<tr><th>Player</th>'+CRICKET.map(n=>`<th>${n===25?'B':n}</th>`).join('')+'<th>Pts</th></tr>'+S.players.map((q,i)=>`<tr class="${i===S.turn?'active':''}"><td style="color:${q.color};font-weight:800">${esc(q.name)}${i===me?' (you)':''}</td>${CRICKET.map(n=>`<td class="mk${q.marks[n]>=3?' closed':''}">${mk(q.marks[n])}</td>`).join('')}<td><b>${q.score||0}</b></td></tr>`).join('')+`<tr><td colspan="9" class="muted" style="text-align:center">Cricket · 3 marks close a number</td></tr>`;
+  else $('board').innerHTML=`<tr><th>Player</th><th>${S.mode==='clock'?'Target':'Left'}</th><th>${S.mode==='clock'?'Moved':'Avg'}</th><th>Wins</th></tr>`+S.players.map((q,i)=>`<tr class="${i===S.turn?'active':''}"><td style="color:${q.color};font-weight:800">${esc(q.name)}${i===me?' (you)':''}</td><td>${S.mode==='clock'?(q.left>20?'Bull':q.left):q.left}</td><td>${q.history.length?(q.history.reduce((a,b)=>a+b,0)/q.history.length).toFixed(1):'–'}</td><td>${q.wins||0}</td></tr>`).join('')+`<tr><td colspan="4" class="muted" style="text-align:center">${MODE_NAME[S.mode]||S.mode}${S.dbl?' · double out':''}</td></tr>`;
   if(S.phase==='over'&&!shownOver){shownOver=true;const w=S.players[S.winner];modal(`<h2>${esc(w.name)} wins!</h2><p>${esc(S.msg)}</p>${Net.isHost?'<button class="primary wide" id="again">Play again</button>':'<p class="muted">Waiting for the host…</p>'}<a class="ghost wide" href="/">Back to menu</a>`);const ag=$('again');if(ag)ag.onclick=()=>{closeModal();Net.act({a:'again'})}}
   if(S.phase!=='over'&&shownOver){shownOver=false;closeModal()}
   Net.sync();
 }
 $('nextBtn').onclick=()=>Net.act({a:'next'});
-Net.init({game:'darts',title:'Darts',min:1,max:4,
-  extra:'<label for="dMode">Game</label><select id="dMode" data-opt="mode"><option value="301">301</option><option value="501">501</option></select><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-opt="dbl" style="width:auto"> Double out (finish on a double or bull)</label>',
+Net.init({game:'darts',result:s=>s.phase==='over'&&s.winner>=0?[s.winner]:null,title:'Darts',min:1,max:4,
+  extra:`<div class="gs"><h3>Game</h3><div class="gsRow"><div><b>Mode</b><small>301/501: count down to zero · Around the Clock: hit 1 to 20 in order, then the bull · Cricket: close 15–20 and the bull, score on open numbers</small></div><select data-opt="mode" aria-label="Mode"><option value="301">301</option><option value="501">501</option><option value="clock">Around the Clock</option><option value="cricket">Cricket</option></select></div>
+    <div class="gsRow"><div><b>Double out</b><small>301/501 only: finish on a double or the bull</small></div><input type="checkbox" class="sw" data-opt="dbl" aria-label="Double out"></div></div>`,
   onStart:(players,o)=>start(players,o),onAction,getState:()=>S,
   onState:s=>{S=s;render()},onResume:s=>{S=s;if(S.phase==='between'){clearTimeout(nextT);nextT=setTimeout(()=>{if(S.phase==='between')nextPlayer()},3000)}render()}});
 requestAnimationFrame(frame);

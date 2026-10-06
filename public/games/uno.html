@@ -87,6 +87,8 @@ body{background:linear-gradient(#5cc2f2,#9fdcff 60%,#6cc436)}
 .picker{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.picker button{height:70px;border:0;border-radius:12px;font-weight:900;color:#fff;font-size:1.1rem}
 .help{text-align:center;color:#0d3b5c;font-size:.85rem;margin:8px 0 0}
 @media (max-width:700px){.seat.L{left:10%!important}.seat.R{left:88%!important}.msg2{top:60%;max-width:90%}.hand{bottom:19%}.hand .uc{--w:calc(7.4*var(--q))}.passBtn{bottom:4%;right:auto;left:50%;transform:translateX(-50%)}.meSeat{left:4%}}
+.pendBadge{position:absolute;right:-10px;top:-12px;z-index:5;min-width:44px;padding:4px 8px;border-radius:999px;background:linear-gradient(#ff5a5a,#c01c28);color:#fff;font-weight:900;font-size:1.1rem;box-shadow:0 4px 12px #000a;animation:pend .6s ease-in-out infinite alternate}.pendBadge[hidden]{display:none}
+@keyframes pend{to{transform:scale(1.12)}}
 </style></head><body>
 <header class="top"><div class="brand"><i>U</i> Uno</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
 <main class="wrap"><div class="sceneWrap"><div class="scene" id="scene">
@@ -122,12 +124,14 @@ function cardEl(card,tag='div',extra=''){
 function describe(c){return (c.c==='w'?'':CN[c.c]+' ')+({skip:'Skip',rev:'Reverse',wild:'Wild','+4':'Wild +4'}[c.v]||c.v)}
 function topCard(){return S.discard[S.discard.length-1]}
 function drawCard(){if(!S.deck.length){const t=S.discard.pop();S.deck=shuffle(S.discard);S.discard=[t]}return S.deck.pop()}
-function ok(c){return !!c&&(c.c==='w'||c.c===S.color||c.v===topCard().v)}
+// With stacking on, a pending +2 can only be answered with a +2 or +4, and a pending +4 with a +4.
+function ok(c){if(!c)return false;if(S.pending){const t=topCard().v;return t==='+4'?c.v==='+4':c.v==='+2'||c.v==='+4'}return c.c==='w'||c.c===S.color||c.v===topCard().v}
+const RULES=()=>S.rules||{};
 const isNum=v=>/^[0-9]$/.test(v);
-function start(players){
+function start(players,o){o=o||{};
   const deck=newDeck();let first;do{first=deck.pop();if(!isNum(first.v)){deck.unshift(first);first=null}}while(!first);
   S={players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,bot:p.bot,avatar:p.avatar||''})),hands:players.map(()=>deck.splice(-7)),deck,discard:[first],color:first.c,turn:0,dir:1,phase:'play',drawn:null,msg:'',winner:-1,
-    called:players.map(()=>false),shout:null,sk:0,t0:Date.now()};
+    called:players.map(()=>false),shout:null,sk:0,t0:Date.now(),pending:0,rules:{stack:o.stack===true,sevenZero:o.sevenZero===true}};
   shownOver=false;beginTurn();
 }
 function nextIdx(n=1){const N=S.players.length;return((S.turn+S.dir*n)%N+N)%N}
@@ -135,10 +139,10 @@ function advance(n){S.turn=nextIdx(n);beginTurn()}
 function beginTurn(){
   S.drawn=null;const p=S.players[S.turn];
   if(p.bot){S.msg=p.name+' is thinking…';render();clearTimeout(botT);botT=setTimeout(botMove,1000);return}
-  S.msg=p.name+'’s turn. Match '+CN[S.color].toLowerCase()+' or '+(LBL[topCard().v]||topCard().v)+'.';render();
+  S.msg=p.name+'’s turn. '+(S.pending?'Stack a '+(topCard().v==='+4'?'+4':'+2 or +4')+', or draw '+S.pending+'.':'Match '+CN[S.color].toLowerCase()+' or '+(LBL[topCard().v]||topCard().v)+'.');render();
 }
 function callUno(seat){S.called[seat]=true;S.shout={s:seat,k:++S.sk}}
-function play(idx,chosen){
+function play(idx,chosen,target){
   const pi=S.turn,card=S.hands[pi][idx];if(!ok(card)||(S.drawn!==null&&S.drawn!==idx))return;
   if(card.c==='w'&&!CN[chosen])return;
   S.hands[pi].splice(idx,1);S.discard.push(card);S.drawn=null;S.color=card.c==='w'?chosen:card.c;
@@ -149,11 +153,17 @@ function play(idx,chosen){
   const nxt=S.players[nextIdx()];
   if(card.v==='skip'){S.msg+=' '+nxt.name+' is skipped.';return advance(2)}
   if(card.v==='rev'){S.dir*=-1;if(S.players.length===2){S.msg+=' '+nxt.name+' is skipped.';return advance(2)}return advance(1)}
+  // 7-0 rule: a 7 swaps hands with a player you pick; a 0 passes every hand along.
+  if(RULES().sevenZero&&card.v==='7'){let t=+target;if(!(t>=0&&t<S.players.length&&t!==pi))t=S.players.map((_,i)=>i).filter(i=>i!==pi).sort((a,b)=>S.hands[a].length-S.hands[b].length)[0];
+    [S.hands[pi],S.hands[t]]=[S.hands[t],S.hands[pi]];S.called[t]=false;S.swaps=(S.swaps||0)+1;S.msg+=' '+p.name+' swaps hands with '+S.players[t].name+'!';return advance(1)}
+  if(RULES().sevenZero&&card.v==='0'){const N=S.players.length,old=S.hands.map(x=>x);for(let i=0;i<N;i++)S.hands[((i+S.dir)%N+N)%N]=old[i];S.called=S.called.map(()=>false);S.swaps=(S.swaps||0)+1;S.msg+=' Everyone passes their hand '+(S.dir>0?'to the left':'to the right')+'!';return advance(1)}
+  if((card.v==='+2'||card.v==='+4')&&RULES().stack){S.pending=(S.pending||0)+(card.v==='+2'?2:4);S.msg+=' '+nxt.name+' must stack a '+(card.v==='+4'?'+4':'+2 or +4')+' or draw '+S.pending+'.';return advance(1)}
   if(card.v==='+2'||card.v==='+4'){const n=card.v==='+2'?2:4,t=nextIdx();for(let k=0;k<n;k++)S.hands[t].push(drawCard());S.called[t]=false;S.msg+=' '+S.players[t].name+' draws '+n+' and is skipped.';return advance(2)}
   advance(1);
 }
 function draw(){
-  if(S.drawn!==null)return;const h=S.hands[S.turn],c=drawCard();h.push(c);S.called[S.turn]=false;
+  if(S.drawn!==null)return;
+  if(S.pending){const n=S.pending,h=S.hands[S.turn];for(let k=0;k<n;k++)h.push(drawCard());S.pending=0;S.called[S.turn]=false;S.msg=S.players[S.turn].name+' draws '+n+' and loses the turn.';render();return advance(1)}const h=S.hands[S.turn],c=drawCard();h.push(c);S.called[S.turn]=false;
   if(ok(c)){S.drawn=h.length-1;S.msg=S.players[S.turn].name+' drew a card that can be played.';render()}
   else{S.msg=S.players[S.turn].name+' drew a card and passes.';render();advance(1)}
 }
@@ -161,20 +171,24 @@ function botMove(){
   if(!S||S.phase!=='play'||!S.players[S.turn].bot)return;const h=S.hands[S.turn];
   const rank=c=>c.v==='+4'?4:c.c==='w'?3:c.c===S.color?(isNum(c.v)?1:0):2;
   let best=-1;h.forEach((c,i)=>{if(ok(c)&&(best<0||rank(c)<rank(h[best])))best=i});
+  if(best<0&&S.pending)return draw();
   if(best<0){const c=drawCard();h.push(c);S.called[S.turn]=false;if(ok(c))best=h.length-1;else{S.msg=S.players[S.turn].name+' drew a card and passes.';return advance(1)}}
   let col;if(h[best].c==='w'){const cnt={r:0,y:0,g:0,b:0};h.forEach((c,i)=>{if(i!==best&&c.c!=='w')cnt[c.c]++});col=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]}
   if(h.length===2)callUno(S.turn);
-  play(best,col);
+  play(best,col,S.players.map((_,i)=>i).filter(i=>i!==S.turn).sort((a,b)=>S.hands[a].length-S.hands[b].length)[0]);
 }
 function onAction(seat,a){
   if(!S)return;
-  if(a.a==='again'&&S.phase==='over'&&Net.isHost)return start(S.players);
+  if(a.a==='again'&&S.phase==='over'&&Net.isHost)return start(S.players,S.rules);
   if(a.a==='uno'&&seat>=0&&S.phase==='play'&&!S.players[seat].bot&&S.hands[seat].length<=2&&!S.called[seat]){callUno(seat);S.msg=S.players[seat].name+' calls UNO!';return render()}
   if(seat<0||seat!==S.turn||S.phase!=='play'||S.players[seat].bot)return;
-  if(a.a==='play')play(a.i,a.color);
+  if(a.a==='play')play(a.i,a.color,a.target);
   if(a.a==='draw')draw();
   if(a.a==='pass'&&S.drawn!==null){S.drawn=null;S.msg=S.players[seat].name+' passes.';advance(1)}
 }
+function pickSwap(i){const me=Net.mySeat(),others=S.players.map((p,k)=>({p,k})).filter(x=>x.k!==me);
+  const m=modal(`<h2>Swap hands</h2><p>You played a 7. Pick a player to swap hands with.</p><div class="picker" style="display:flex;flex-direction:column;gap:8px">${others.map(x=>`<button class="secondary" data-t="${x.k}">${esc(x.p.name)}${x.p.bot?' 🤖':''} · ${S.hands[x.k].length} card${S.hands[x.k].length===1?'':'s'}</button>`).join('')}</div><button class="ghost wide" id="psCancel">Cancel</button>`);
+  m.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{closeModal();Net.act({a:'play',i,target:+b.dataset.t})});$('psCancel').onclick=closeModal}
 function pickColor(i){const m=modal(`<h2>Pick a color</h2><p>Choose the color for your wild card.</p><div class="picker">${'rygb'.split('').map(c=>`<button data-c="${c}" style="background:${CC[c]}">${CN[c]}</button>`).join('')}</div><button class="ghost wide" id="pcCancel">Cancel</button>`);m.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{closeModal();Net.act({a:'play',i,color:b.dataset.c})});$('pcCancel').onclick=closeModal}
 // Seat slots around the planet (x%, y%) and where their card fan points
 const SLOT={L:[7,24,'L'],TL:[24,11,'T'],T:[50,11,'T'],TR:[72,11,'T'],R:[93,24,'R']};
@@ -206,6 +220,7 @@ function render(){sfx();
   const mine=me>=0&&me===S.turn&&live;
   $('drawPile').innerHTML=cardEl(null)+cardEl(null)+cardEl(null);
   $('drawPile').disabled=!(mine&&S.drawn===null);$('drawPile').classList.toggle('go',mine&&S.drawn===null&&!S.hands[me].some(ok));
+  $('drawPile').title=S.pending?'Draw '+S.pending+' cards':'Draw a card';let pb=$('pendBadge');if(!pb){pb=document.createElement('span');pb.id='pendBadge';pb.className='pendBadge';$('drawPile').append(pb)}pb.textContent=S.pending?'+'+S.pending:'';pb.hidden=!S.pending;
   $('msg').textContent=mine?'Your turn! '+S.msg.replace(S.players[me].name+'’s turn. ',''):S.msg;$('msg').classList.toggle('mine',mine);
   // my hand, fanned
   const hand=me>=0?S.hands[me]:S.hands[base];
@@ -213,7 +228,7 @@ function render(){sfx();
   const cards=[...$('hand').children],n=cards.length,spread=Math.min(4,36/Math.max(n,1));
   cards.forEach((b,i)=>{const o=i-(n-1)/2;b.style.setProperty('--r',(o*spread)+'deg');b.style.setProperty('--y',`calc(${(o*o*spread*.035).toFixed(3)}*var(--q))`);b.style.zIndex=i});
   if(n>1){const scene=$('scene'),cw=cards[0].offsetWidth||1,room=scene.clientWidth*(scene.clientWidth<600?.8:.62),step=Math.min(cw*.8,(room-cw)/(n-1));cards.forEach((b,i)=>{if(i)b.style.marginLeft=(step-cw)+'px'})}
-  if(me>=0)cards.forEach((b,i)=>{const c=S.hands[me][i],can=mine&&(S.drawn===null||S.drawn===i)&&ok(c);b.classList.toggle('ok',can);b.disabled=!can;b.setAttribute('aria-label',describe(c));b.onclick=()=>c.c==='w'?pickColor(i):Net.act({a:'play',i})});
+  if(me>=0)cards.forEach((b,i)=>{const c=S.hands[me][i],can=mine&&(S.drawn===null||S.drawn===i)&&ok(c);b.classList.toggle('ok',can);b.disabled=!can;b.setAttribute('aria-label',describe(c));b.onclick=()=>c.c==='w'?pickColor(i):c.v==='7'&&RULES().sevenZero?pickSwap(i):Net.act({a:'play',i})});
   $('passBtn').hidden=!(mine&&S.drawn!==null);
   const canUno=me>=0&&live&&S.hands[me].length<=2&&!S.called[me];
   $('unoBtn').disabled=!canUno;$('unoBtn').classList.toggle('hot',canUno&&mine&&S.hands[me].length===2);
@@ -226,8 +241,9 @@ function render(){sfx();
 setInterval(()=>{if(!S||!S.t0)return;const s=Math.max(0,Math.floor((Date.now()-S.t0)/1000));$('timer').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},1000);
 addEventListener('resize',()=>{if(S)render()});
 $('drawPile').onclick=()=>Net.act({a:'draw'});$('passBtn').onclick=()=>Net.act({a:'pass'});$('unoBtn').onclick=()=>Net.act({a:'uno'});
-Net.init({game:'uno',title:'Uno',min:2,max:6,bots:true,
-  onStart:players=>start(players),onAction,getState:()=>S,
+Net.init({game:'uno',extra:`<div class="gs"><h3>House rules</h3><div class="gsRow"><div><b>Stack +2 and +4</b><small>Answer a +2 with a +2 or +4 (and a +4 with a +4) to pass the penalty on</small></div><input type="checkbox" class="sw" data-opt="stack" aria-label="Stack +2 and +4"></div>
+  <div class="gsRow"><div><b>7–0 rule</b><small>Play a 7 to swap hands with anyone; play a 0 and every hand passes along</small></div><input type="checkbox" class="sw" data-opt="sevenZero" aria-label="Seven-zero rule"></div></div>`,result:s=>s.phase==='over'&&s.winner>=0?[s.winner]:null,title:'Uno',min:2,max:6,bots:true,
+  onStart:(players,o)=>start(players,o),onAction,getState:()=>S,
   onState:s=>{S=s;if(!S.called)S.called=S.players.map(()=>false);render()},onResume:s=>{S=s;if(!S.called)S.called=S.players.map(()=>false);shownOver=false;S.phase==='play'?beginTurn():render()},
   redact:(s,seat)=>{s.hands=s.hands.map((h,i)=>i===seat?h:h.map(()=>null));s.deck=[];return s}});
 </script></body></html>

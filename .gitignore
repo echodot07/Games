@@ -4,3 +4,4 @@ node_modules/
 .friends.json
 .rooms.json
 .rooms.json.tmp
+.stats.json

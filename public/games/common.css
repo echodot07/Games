@@ -3,6 +3,16 @@
 :root{--bg:#110f1c;--panel:#1c1830;--panel2:#262040;--line:#342c4c;--text:#f4f1fa;--muted:#a79fbd;--accent:#f8bd59;--accent-ink:#1a1426;--good:#5fd39a;--bad:#ff6b6b;font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text);background:var(--bg);color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:radial-gradient(ellipse 80% 60% at 15% -10%,#3b1f6e 0%,#0000 60%),radial-gradient(ellipse 70% 55% at 95% 10%,#5a1d4a 0%,#0000 55%),radial-gradient(ellipse 90% 60% at 50% 115%,#1b2d5c 0%,#0000 60%),var(--bg);background-attachment:fixed}
+/* Shared arcade depth. Every game keeps its own art direction, while boards, pieces and
+   cards now enter as physical objects instead of appearing as a flat result screen. */
+main{perspective:1200px}.panel,.board,.grid,.arena,.field,.table,.track,.canvasWrap{transform-style:preserve-3d}
+.panel{box-shadow:0 18px 42px #0006,inset 0 1px 0 #ffffff12}
+.card,.piece,.token,.disc,.checker,.pawn,.fighter,.tank,.ball,.die{transform-style:preserve-3d;will-change:transform,filter}
+.card{box-shadow:0 8px 0 #b9b1a7,0 15px 22px #0007;transition:transform .22s cubic-bezier(.2,.8,.2,1),filter .2s}
+.card:hover{transform:translateY(-5px) rotateX(5deg);filter:brightness(1.05)}
+.game-pop{animation:gamePop .34s cubic-bezier(.2,.9,.2,1)}
+@keyframes gamePop{0%{transform:translateZ(0) scale(.72);filter:brightness(1.8)}65%{transform:translateZ(26px) scale(1.08)}100%{transform:translateZ(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.game-pop{animation:none}.card{transition:none}}
 /* Soft moving glow behind every page (pages with their own scene turn it off). */
 body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;background:radial-gradient(circle at 20% 30%,#8b5cf622 0 18%,#0000 32%),radial-gradient(circle at 80% 70%,#ec489922 0 16%,#0000 30%),radial-gradient(circle at 60% 20%,#22d3ee14 0 12%,#0000 26%);animation:drift 26s ease-in-out infinite alternate}
 @keyframes drift{to{transform:translate(4%,-3%) rotate(8deg)}}
@@ -139,3 +149,25 @@ body.docked{padding-right:var(--dockW)}body.docked .top{margin-right:calc(-1 * v
 .chatPeek{position:absolute;left:60px;bottom:8px;max-width:min(260px,70vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:7px 11px;font-size:.82rem;font-weight:600;box-shadow:0 6px 20px #0009;animation:peek .25s ease-out}
 @keyframes peek{from{opacity:0;transform:translateX(-6px)}}
 .sfxBtn{width:40px;height:40px;padding:0;display:inline-grid;place-items:center;font-size:1.1rem;border-radius:12px}
+.game-results{text-align:center}.game-results .trophy{font-size:5rem;animation:trophyIn .7s cubic-bezier(.15,.9,.2,1)}.game-results h3{font-size:1.5rem;margin:.25rem}.final-score{font-size:2.3rem;font-weight:1000;color:var(--accent);margin:12px}.result-actions{display:flex;gap:10px;justify-content:center;margin-top:20px}.result-actions a{text-decoration:none}.game-confetti{position:fixed;inset:0;pointer-events:none;z-index:10000;overflow:hidden}.game-confetti i{position:absolute;left:var(--x);top:-20px;width:10px;height:18px;background:var(--c);animation:confettiFall var(--d) linear forwards}@keyframes confettiFall{to{transform:translateY(110vh) rotate(var(--r))}}@keyframes trophyIn{0%{transform:scale(.2) rotate(-25deg);opacity:0}70%{transform:scale(1.2) rotate(8deg)}}
+.modal input[type=range]{width:100%;accent-color:var(--accent)}
+body.game-paused main{filter:blur(5px);pointer-events:none}
+
+/* Reactions */
+.reacts{display:flex;gap:2px;justify-content:space-between;padding:0 2px 6px;border-bottom:1px solid #ffffff10;margin-bottom:6px}
+.reacts button{flex:1;background:none;border:0;border-radius:8px;font-size:1.15rem;padding:4px 0;cursor:pointer;transition:transform .12s,background .12s}
+.reacts button:hover{background:#ffffff14;transform:scale(1.2)}
+.reactFloat{position:fixed;bottom:12%;z-index:9500;pointer-events:none;display:flex;flex-direction:column;align-items:center;animation:reactUp 2.6s ease-out forwards}
+.reactFloat b{font-size:3.2rem;line-height:1;filter:drop-shadow(0 6px 10px #0008)}
+.reactFloat small{margin-top:4px;background:#000a;color:#fff;font-weight:800;font-size:.75rem;padding:2px 8px;border-radius:999px}
+@keyframes reactUp{0%{transform:translateY(30px) scale(.4);opacity:0}12%{transform:translateY(0) scale(1.15);opacity:1}70%{opacity:1}100%{transform:translateY(-46vh) scale(.9);opacity:0}}
+/* Invites */
+.invList{margin:10px 0 4px;padding:10px;border-radius:12px;background:#120f20;border:1px solid var(--line)}
+.invRow{display:flex;align-items:center;gap:8px;padding:5px 0;font-weight:700}.invRow span{flex:1}.invRow .av{width:26px;height:26px;font-size:.72rem}.invRow button{padding:6px 12px;font-size:.8rem}
+#invPops{position:fixed;right:16px;bottom:16px;z-index:9600;display:flex;flex-direction:column;gap:8px;max-width:calc(100vw - 32px)}
+.invPop{display:flex;align-items:center;gap:10px;background:linear-gradient(160deg,#2c2450,#1d1838);border:1px solid #6b5fa0;border-radius:14px;padding:10px 12px;box-shadow:0 14px 40px #000b;animation:peek .3s ease-out;max-width:380px}
+.invPop .av{width:34px;height:34px;flex:none}.invPop div{flex:1;font-size:.88rem;line-height:1.35}.invPop a.primary{padding:8px 14px;text-decoration:none}.invPop .ghost{padding:6px 9px}
+/* Spectators */
+.watchPill{display:inline-flex;align-items:center;padding:6px 10px;border-radius:10px;background:#2c3f7a;color:#dbe6ff;font-weight:800;font-size:.82rem}
+@media (max-width:700px){.watchPill{font-size:0;padding:6px 8px}.watchPill::before{content:"👀";font-size:.9rem}}
+.invSt{color:var(--muted);font-weight:600;font-size:.75rem}

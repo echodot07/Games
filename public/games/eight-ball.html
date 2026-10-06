@@ -47,7 +47,7 @@ function rack(){
   let k=0;for(let i=0;i<5;i++)for(let j=0;j<=i;j++)balls.push({n:order[k++],x:700+i*(R*Math.sqrt(3)+.4),y:280+(j-i/2)*(2*R+.4),vx:0,vy:0,in:false});
   return balls;
 }
-function start(players){G={players:players.slice(0,2).map(p=>({name:p.name,uid:p.uid,color:p.color,group:null})),balls:rack(),turn:0,inHand:false,phase:'aim',broke:false,msg:'',aim:null,winner:-1};shownOver=false;G.msg=G.players[0].name+' breaks.';render()}
+function start(players){G={players:players.slice(0,2).map(p=>({name:p.name,uid:p.uid,color:p.color,bot:!!p.bot,group:null})),balls:rack(),turn:0,inHand:false,phase:'aim',broke:false,msg:'',aim:null,winner:-1};shownOver=false;G.msg=G.players[0].name+' breaks.';render()}
 function physics(){
   const balls=G.balls,shot=G.shot,sub=8;
   for(let s=0;s<sub;s++){
@@ -95,6 +95,24 @@ function onAction(seat,a){
   if(a.a==='place'&&G.phase==='place'&&free(+a.x,+a.y)){const c=cue();c.x=+a.x;c.y=+a.y;c.in=false;G.inHand=false;G.phase='aim';G.msg=G.players[G.turn].name+' to shoot.';return render()}
   if(a.a==='shoot'&&G.phase==='aim'&&isFinite(a.angle))shoot(+a.angle,+a.power);
 }
+// ---- Bot: find a ball it can cut into a pocket with a clear path, then shoot with a little human error ----
+let botT=null;
+function pathClear(x1,y1,x2,y2,skip){const dx=x2-x1,dy=y2-y1,L2=dx*dx+dy*dy||1;
+  return G.balls.every(b=>{if(b.in||skip.includes(b.n))return true;const t=Math.max(0,Math.min(1,((b.x-x1)*dx+(b.y-y1)*dy)/L2));return Math.hypot(x1+dx*t-b.x,y1+dy*t-b.y)>2*R-1})}
+function legalTargets(seat){const g=G.players[seat].group,left=g?remaining(g):1;return G.balls.filter(b=>!b.in&&b.n&&(g?(left?type(b.n)===g:b.n===8):b.n!==8||!G.broke))}
+function planShot(seat,cx,cy){let best=null;
+  for(const b of legalTargets(seat))for(const[px,py]of POCKETS){const vx=px-b.x,vy=py-b.y,d=Math.hypot(vx,vy),ux=vx/d,uy=vy/d,gx=b.x-ux*2*R,gy=b.y-uy*2*R;
+    const ax=gx-cx,ay=gy-cy,ad=Math.hypot(ax,ay);if(ad<1)continue;const cut=Math.acos(Math.max(-1,Math.min(1,(ax*ux+ay*uy)/ad)));if(cut>1.25)continue;
+    if(!pathClear(cx,cy,gx,gy,[0,b.n])||!pathClear(b.x,b.y,px,py,[b.n]))continue;const score=-cut*2.2-(ad+d)/500;
+    if(!best||score>best.score)best={score,angle:Math.atan2(ay,ax),power:Math.max(.38,Math.min(.95,.3+(ad+d*1.4)/1500+cut*.18))}}
+  if(!best){const t=legalTargets(seat).sort((a,b)=>Math.hypot(a.x-cx,a.y-cy)-Math.hypot(b.x-cx,b.y-cy))[0];if(t)best={score:-99,angle:Math.atan2(t.y-cy,t.x-cx),power:.6}}
+  return best}
+function botTurn(){botT=null;if(!G||!Net.isHost)return;const seat=G.turn,p=G.players[seat];if(!p||!p.bot)return;
+  if(G.phase==='place'){let pick=null;for(let k=0;k<40;k++){const x=X0+60+Math.random()*(X1-X0-120),y=Y0+40+Math.random()*(Y1-Y0-80);if(!free(x,y))continue;const s=planShot(seat,x,y);if(s&&(!pick||s.score>pick.s.score))pick={x,y,s}}
+    if(!pick){pick={x:250,y:280};while(!free(pick.x,pick.y))pick.y+=2*R+2}const c=cue();c.x=pick.x;c.y=pick.y;c.in=false;G.inHand=false;G.phase='aim';G.msg=p.name+' to shoot.';render();return}
+  if(G.phase!=='aim')return;const c=cue();const s=G.broke?planShot(seat,c.x,c.y):{angle:Math.atan2(280-c.y,700-c.x)+(Math.random()-.5)*.02,power:.95};if(!s)return;
+  const ang=s.angle+(Math.random()-.5)*.018;G.aim={a:ang,p:s.power};Net.sync();setTimeout(()=>{if(G.phase==='aim'&&G.turn===seat)shoot(ang,s.power)},700)}
+function scheduleBot(){if(!Net.isHost||!G||botT||G.phase==='over'||G.phase==='rolling')return;const p=G.players[G.turn];if(p&&p.bot&&(G.phase==='aim'||G.phase==='place'))botT=setTimeout(botTurn,1000)}
 // Drawing (everyone)
 function ghost(angle){const c=cue(),dx=Math.cos(angle),dy=Math.sin(angle);let best=Infinity,hit=null;
   for(const b of G.balls){if(b.in||b.n===0)continue;const fx=c.x-b.x,fy=c.y-b.y,B=fx*dx+fy*dy,C=fx*fx+fy*fy-4*R*R,disc=B*B-C;if(disc<0)continue;const t=-B-Math.sqrt(disc);if(t>0&&t<best){best=t;hit=b}}
@@ -109,7 +127,9 @@ function drawBall(b){const{x,y,n}=b;
 function power(){const t=((performance.now()-charging)/1300)%2;return t<1?t:2-t}
 function drawCue(angle,pw,guide){const c=cue(),g=ghost(angle);
   if(guide){ctx.setLineDash([6,6]);ctx.strokeStyle='#ffffffaa';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(c.x,c.y);ctx.lineTo(g.x,g.y);ctx.stroke();ctx.setLineDash([]);ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(g.x,g.y,R,0,7);ctx.stroke();
-    if(g.hit){const me=G.players[G.turn],a2=Math.atan2(g.hit.y-g.y,g.hit.x-g.x),good=type(g.hit.n)===me.group||(!me.group&&g.hit.n!==8)||(g.hit.n===8&&me.group&&remaining(me.group)===0);ctx.strokeStyle=good?'#5fd39a':'#ff6b6b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(g.hit.x,g.hit.y);ctx.lineTo(g.hit.x+Math.cos(a2)*60,g.hit.y+Math.sin(a2)*60);ctx.stroke()}}
+    if(g.hit){const me=G.players[G.turn],a2=Math.atan2(g.hit.y-g.y,g.hit.x-g.x),good=type(g.hit.n)===me.group||(!me.group&&g.hit.n!==8)||(g.hit.n===8&&me.group&&remaining(me.group)===0);ctx.strokeStyle=good?'#5fd39a':'#ff6b6b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(g.hit.x,g.hit.y);ctx.lineTo(g.hit.x+Math.cos(a2)*130,g.hit.y+Math.sin(a2)*130);ctx.stroke();
+      const ux=Math.cos(a2),uy=Math.sin(a2),dx=Math.cos(angle),dy=Math.sin(angle),dot=dx*ux+dy*uy,tx=dx-dot*ux,ty=dy-dot*uy,tl=Math.hypot(tx,ty);
+      if(tl>.05){ctx.setLineDash([3,5]);ctx.strokeStyle='#ffffff88';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(g.x,g.y);ctx.lineTo(g.x+tx/tl*70*tl,g.y+ty/tl*70*tl);ctx.stroke();ctx.setLineDash([])}}}
   const back=R+8+pw*60,dx=-Math.cos(angle),dy=-Math.sin(angle),nx=-dy,ny=dx,L=380,P=(d,w)=>[c.x+dx*(back+d)+nx*w,c.y+dy*(back+d)+ny*w];
   ctx.save();ctx.shadowColor='#000a';ctx.shadowBlur=10;ctx.shadowOffsetY=6;
   const seg=(d0,d1,w0,w1,fill)=>{ctx.fillStyle=fill;ctx.beginPath();ctx.moveTo(...P(d0,w0));ctx.lineTo(...P(d1,w1));ctx.lineTo(...P(d1,-w1));ctx.lineTo(...P(d0,-w0));ctx.closePath();ctx.fill()};
@@ -167,9 +187,9 @@ function render(){
   $('turnbar').classList.toggle('mine',myTurn());cv.classList.toggle('mine',myTurn());$('msg').textContent=G.msg;
   if(G.phase==='over'&&!shownOver){shownOver=true;const w=G.players[G.winner];modal(`<h2>${esc(w.name)} wins!</h2><p>${esc(G.msg)}</p>${Net.isHost?'<button class="primary wide" id="again">Play again</button>':'<p class="muted">Waiting for the host…</p>'}<a class="ghost wide" href="/">Back to menu</a>`);const ag=$('again');if(ag)ag.onclick=()=>{closeModal();Net.act({a:'again'})}}
   if(G.phase!=='over'&&shownOver){shownOver=false;closeModal()}
-  Net.sync();
+  Net.sync();scheduleBot();
 }
-Net.init({game:'eight-ball',title:'8 Ball Pool',min:2,max:2,
+Net.init({game:'eight-ball',result:s=>s.phase==='over'&&s.winner>=0?[s.winner]:null,title:'8 Ball Pool',min:2,max:2,bots:true,
   onStart:players=>start(players),onAction,getState:()=>G,
   onState:s=>{G=s;render()},onResume:s=>{G=s;render()}});
 requestAnimationFrame(loop);

@@ -1,0 +1,5 @@
+const test=require('node:test');const assert=require('node:assert/strict');const C=require('../lib/career');
+test('awards server-defined progression for a win',()=>{const{career,reward}=C.applyMatch({},{id:'m1',game:'mancala',won:true,draw:false,opponents:['Alex'],at:1});assert.equal(career.xp,75);assert.equal(career.trophies,12);assert.equal(career.currentStreak,1);assert.equal(career.masteryXp.mancala,25);assert.deepEqual(reward,{xp:75,trophyDelta:12,streak:1})});
+test('loss resets streak and cannot make trophies negative',()=>{const{career}=C.applyMatch({trophies:2,currentStreak:4,bestStreak:4},{id:'m2',game:'chess',won:false,draw:false});assert.equal(career.trophies,0);assert.equal(career.currentStreak,0);assert.equal(career.bestStreak,4);assert.equal(career.losses,1)});
+test('levels and rank are derived',()=>{assert.deepEqual(C.levelFromXp(250),{level:2,currentXp:0,nextXp:C.xpForLevel(2)});assert.equal(C.rankFromTrophies(600),'Silver III')});
+test('history is bounded',()=>{let c={};for(let i=0;i<55;i++)c=C.applyMatch(c,{id:String(i),game:'uno',won:false,draw:true,at:i}).career;assert.equal(c.history.length,50);assert.equal(c.history[0].id,'54')});

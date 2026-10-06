@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect 4</title><link rel="stylesheet" href="common.css"><style>
+body::before{display:none}
+body{background:radial-gradient(ellipse 90% 70% at 50% -10%,#2a4fb8 0%,#0000 60%),radial-gradient(ellipse 70% 60% at 50% 120%,#5a1d6e 0%,#0000 60%),#0a1028}
+main.wrap{max-width:1150px;padding-top:10px;padding-bottom:6px}
+.layout{display:grid;grid-template-columns:minmax(0,min(700px,calc((var(--avH) - 120px)*7/6.4))) 290px;gap:22px;justify-content:center;align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:1fr;gap:12px}.stage{width:min(100%,calc((var(--avH) - 200px)*7/6.4));margin:0 auto}}
+.turnbar{margin:0 0 10px;font-size:1.05rem}
+.stage{position:relative}
+/* Hover row: the disc you're about to drop */
+.hover{display:grid;grid-template-columns:repeat(7,1fr);padding:0 2.2%;height:calc(var(--cw,60px)*.8)}
+.hover i{display:block;margin:auto;width:70%;aspect-ratio:1;border-radius:50%;background:var(--c);opacity:0;transition:opacity .12s;box-shadow:inset 0 -5px 8px #0005,0 6px 12px #0006}
+.hover i.on{opacity:1;animation:bob .9s ease-in-out infinite alternate}@keyframes bob{to{transform:translateY(5px)}}
+.frame{position:relative;display:grid;grid-template-columns:repeat(7,1fr);padding:2.2%;border-radius:22px;background:linear-gradient(170deg,#3a7bff,#1f4fc4 60%,#183c9a);box-shadow:0 24px 60px #000b,inset 0 2px 0 #ffffff55,inset 0 -6px 0 #0003}
+.frame::after{content:"";position:absolute;left:-2%;right:-2%;bottom:-18px;height:22px;border-radius:0 0 18px 18px;background:linear-gradient(#183c9a,#0f2766);z-index:-1}
+.col{display:grid;grid-template-rows:repeat(6,1fr);border-radius:14px;cursor:default;transition:background .15s}
+.col.can{cursor:pointer}.col.can:hover{background:#ffffff1c}
+.cell{aspect-ratio:1;padding:9%}
+.hole{position:relative;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 50% 40%,#0a1438,#050b22);box-shadow:inset 0 6px 10px #000c,0 1px 0 #ffffff33}
+.disc{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 34% 28%,#ffffff88,#0000 38%),radial-gradient(circle at 50% 50%,var(--c) 58%,color-mix(in srgb,var(--c) 70%,#000) 60%,var(--c) 66%);box-shadow:inset 0 -6px 10px #0006,0 2px 4px #0008;z-index:2}
+.disc.new{animation:drop var(--dur,.45s) cubic-bezier(.45,0,.75,1) both}
+@keyframes drop{0%{transform:translateY(var(--from))}80%{transform:translateY(0)}90%{transform:translateY(-8%)}100%{transform:none}}
+.disc.win{animation:winp .7s ease-in-out infinite alternate;z-index:3}@keyframes winp{to{box-shadow:0 0 0 4px #fff,0 0 22px 8px #fff,inset 0 -6px 10px #0006;transform:scale(1.06)}}
+.side{display:flex;flex-direction:column;gap:12px}
+.pcard{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:#120f20;border:2px solid transparent}
+.pcard.act{border-color:var(--c);box-shadow:0 0 18px color-mix(in srgb,var(--c) 45%,transparent)}
+.pcard .dot{width:34px;height:34px;border-radius:50%;background:var(--c);box-shadow:inset 0 -4px 6px #0005;flex:none}
+.pcard b{display:block}.pcard small{color:var(--muted)}.pcard .sc{margin-left:auto;font-size:1.6rem;font-weight:900;color:var(--accent)}
+.msg{margin:6px 0}.again{margin-top:6px}
+.how{font-size:.85rem;line-height:1.5}
+</style></head><body>
+<header class="top"><div class="brand"><i>🔴</i> Connect 4</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
+<main class="wrap"><div class="layout"><div class="stage" id="stage"><div class="turnbar" id="turnbar"></div><div class="hover" id="hover"></div><div class="frame" id="frame"></div></div>
+<aside class="side"><section class="panel"><div class="eyebrow">Players</div><div id="plist" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div><div class="msg" id="msg"></div><div id="again"></div></section>
+<section class="panel muted how">Take turns dropping discs into the board. Line up four of your color across, down or diagonally to win. Fill the board with no four in a row and it's a draw. Keys 1–7 drop into a column.</section></aside></div></main>
+<script src="common.js"></script><script src="net.js"></script><script>
+const W=7,H=6,C4=['#ff4d5e','#ffd23f'];
+let S=null,shown=0,hoverCol=-1,botT=null;
+const idx=(r,c)=>r*W+c;
+function lowest(b,c){for(let r=H-1;r>=0;r--)if(b[idx(r,c)]<0)return r;return -1}
+// Four in a row through cell i for player p (returns the winning cells or null).
+function line(b,i,p){const r0=Math.floor(i/W),c0=i%W;for(const[dr,dc]of[[0,1],[1,0],[1,1],[1,-1]]){const cells=[i];
+  for(const s of[1,-1]){let r=r0+dr*s,c=c0+dc*s;while(r>=0&&r<H&&c>=0&&c<W&&b[idx(r,c)]===p){cells.push(idx(r,c));r+=dr*s;c+=dc*s}}
+  if(cells.length>=4)return cells}return null}
+// ---- Host game logic ----
+function start(players){const old=S;S={players:players.slice(0,2).map((p,i)=>({name:p.name,uid:p.uid,bot:p.bot,avatar:p.avatar||'',color:C4[i]})),board:Array(W*H).fill(-1),turn:0,first:0,phase:'play',winner:-1,win:[],last:-1,moves:0,score:[0,0],draws:0,round:1};
+  if(old&&old.score){S.score=old.score;S.draws=old.draws}S.msg=S.players[0].name+' goes first.';shown=0;done()}
+function done(){render();scheduleBot()}
+function drop(c){if(S.phase!=='play'||!(c>=0&&c<W))return;const r=lowest(S.board,c);if(r<0)return;const i=idx(r,c),p=S.turn;
+  S.board[i]=p;S.last=i;S.moves++;const w=line(S.board,i,p);
+  if(w){S.phase='over';S.winner=p;S.win=w;S.score[p]++;S.msg=S.players[p].name+' connects four!'}
+  else if(S.moves>=W*H){S.phase='over';S.winner=-1;S.draws++;S.msg='The board is full. It\'s a draw!'}
+  else{S.turn=1-p;S.msg=S.players[S.turn].name+' to play.'}done()}
+function rematch(){const first=1-S.first;S.board=Array(W*H).fill(-1);S.first=first;S.turn=first;S.phase='play';S.winner=-1;S.win=[];S.last=-1;S.moves=0;S.round++;S.msg=S.players[first].name+' goes first this round.';shown=0;done()}
+// ---- Bot: minimax with alpha-beta, scoring every window of four ----
+function scoreWin(cells,p){const mine=cells.filter(x=>x===p).length,theirs=cells.filter(x=>x===1-p).length,empty=4-mine-theirs;
+  if(mine===4)return 1e5;if(mine===3&&empty===1)return 6;if(mine===2&&empty===2)return 2;if(theirs===3&&empty===1)return -8;if(theirs===2&&empty===2)return -1;return 0}
+function evalB(b,p){let s=0;for(let r=0;r<H;r++)if(b[idx(r,3)]===p)s+=3;
+  for(let r=0;r<H;r++)for(let c=0;c<W;c++)for(const[dr,dc]of[[0,1],[1,0],[1,1],[1,-1]]){const er=r+dr*3,ec=c+dc*3;if(er<0||er>=H||ec<0||ec>=W)continue;s+=scoreWin([0,1,2,3].map(k=>b[idx(r+dr*k,c+dc*k)]),p)}return s}
+const ORDER=[3,2,4,1,5,0,6];
+function mm(b,depth,a,bt,me,turn,last){if(last>=0&&line(b,last,1-turn))return(1-turn===me?1e6+depth:-1e6-depth);
+  if(depth===0||b.every(x=>x>=0))return evalB(b,me);
+  let best=turn===me?-Infinity:Infinity;
+  for(const c of ORDER){const r=lowest(b,c);if(r<0)continue;const i=idx(r,c);b[i]=turn;const v=mm(b,depth-1,a,bt,me,1-turn,i);b[i]=-1;
+    if(turn===me){best=Math.max(best,v);a=Math.max(a,v)}else{best=Math.min(best,v);bt=Math.min(bt,v)}if(a>=bt)break}return best}
+function botPick(){const me=S.turn,b=S.board.slice();let best=-Infinity,pick=3;
+  for(const c of ORDER){const r=lowest(b,c);if(r<0)continue;const i=idx(r,c);b[i]=me;const v=mm(b,5,-Infinity,Infinity,me,1-me,i)+Math.random()*.5;b[i]=-1;if(v>best){best=v;pick=c}}return pick}
+function scheduleBot(){clearTimeout(botT);if(!Net.isHost||!S||S.phase!=='play'||!S.players[S.turn].bot)return;botT=setTimeout(()=>{if(S.phase==='play'&&S.players[S.turn].bot)drop(botPick())},650)}
+function onAction(seat,a){if(!S)return;
+  if(a.a==='again'&&S.phase==='over'&&seat>=0)return rematch();
+  if(a.a==='drop'&&seat===S.turn&&!S.players[seat].bot)drop(+a.c)}
+// ---- UI ----
+function sfx(){if(!S)return;const me=Net.mySeat();SFX.diff('c4',{m:S.moves,phase:S.phase,turn:S.turn,round:S.round},(a,b)=>{
+  if(b.m>a.m)setTimeout(()=>SFX.play('place'),330);
+  if(b.phase==='over'&&a.phase!=='over')setTimeout(()=>SFX.play(S.winner<0?'chips':S.winner===me?'win':me>=0?'lose':'correct'),450);
+  else if(b.turn!==a.turn&&b.turn===me&&b.phase==='play')setTimeout(()=>SFX.play('turn'),400)})}
+function render(){if(!S)return;sfx();const me=Net.mySeat(),mine=S.phase==='play'&&S.turn===me&&!S.players[me]?.bot,p=S.players[S.turn];
+  const tb=$('turnbar');tb.textContent=S.phase==='over'?(S.winner<0?'Draw!':S.players[S.winner].name+' wins!'):mine?'Your turn: pick a column':p.name+' is thinking…';tb.className='turnbar'+(mine?' mine':'');
+  let html='';for(let c=0;c<W;c++){html+=`<div class="col${mine&&lowest(S.board,c)>=0?' can':''}" data-c="${c}">`;
+    for(let r=0;r<H;r++){const i=idx(r,c),v=S.board[i];let d='';
+      if(v>=0){const isNew=i===S.last&&S.moves>shown;d=`<div class="disc${isNew?' new':''}${S.win.includes(i)?' win':''}" style="--c:${S.players[v].color};--from:${-(r+1)*124}%;--dur:${.3+r*.06}s"></div>`}
+      html+=`<div class="cell"><div class="hole">${d}</div></div>`}html+='</div>'}
+  $('frame').innerHTML=html;shown=S.moves;
+  $('hover').innerHTML=Array.from({length:W},(_,c)=>`<i class="${mine&&c===hoverCol&&lowest(S.board,c)>=0?'on':''}" style="--c:${me>=0?S.players[me].color:'#fff'}"></i>`).join('');
+  $('hover').style.setProperty('--cw',($('frame').offsetWidth/W)+'px');
+  $('frame').querySelectorAll('.col').forEach(col=>{const c=+col.dataset.c;col.onclick=()=>{if(mine)Net.act({a:'drop',c})};col.onmouseenter=()=>{hoverCol=c;paintHover()};col.onmouseleave=()=>{hoverCol=-1;paintHover()}});
+  $('plist').innerHTML=S.players.map((q,i)=>`<div class="pcard${S.phase==='play'&&i===S.turn?' act':''}" style="--c:${q.color}"><span class="dot"></span><div><b>${esc(q.name)}${i===me?' (you)':''}${q.bot?' 🤖':''}</b><small>${i===S.first?'Went first':''}</small></div><span class="sc" title="Wins">${S.score[i]}</span></div>`).join('')+(S.draws?`<small class="muted">Draws: ${S.draws}</small>`:'');
+  $('msg').textContent=S.msg;
+  $('again').innerHTML=S.phase==='over'&&me>=0?'<button class="primary wide again" id="againBtn">🔁 Rematch</button>':'';if($('againBtn'))$('againBtn').onclick=()=>Net.act({a:'again'});
+  Net.sync()}
+function paintHover(){if(!S)return;const me=Net.mySeat(),mine=S.phase==='play'&&S.turn===me;$('hover').querySelectorAll('i').forEach((el,c)=>el.classList.toggle('on',mine&&c===hoverCol&&lowest(S.board,c)>=0))}
+addEventListener('keydown',e=>{if(!S||e.target.closest('input,textarea'))return;const n=+e.key;if(n>=1&&n<=7&&S.phase==='play'&&S.turn===Net.mySeat())Net.act({a:'drop',c:n-1})});
+addEventListener('resize',()=>{if(S)$('hover').style.setProperty('--cw',($('frame').offsetWidth/W)+'px')});
+Net.init({game:'connect4',title:'Connect 4',min:2,max:2,bots:true,colors:C4,
+  result:s=>s.phase==='over'?(s.winner>=0?[s.winner]:[]):null,
+  onStart:players=>start(players),onAction,getState:()=>S,
+  onState:s=>{S=s;render()},onResume:s=>{S=s;shown=S.moves;done()}});
+</script></body></html>

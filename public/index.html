@@ -64,8 +64,37 @@
 .preview{max-width:1100px;margin:34px auto 60px;padding:0 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;opacity:.9}
 .preview div{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;border-radius:16px;background:linear-gradient(135deg,var(--g1),var(--g2));font-weight:900;font-size:.9rem;text-align:center;box-shadow:0 8px 24px #0006}
 .preview div span{font-size:2.2rem;filter:drop-shadow(0 6px 8px #0006)}
-/* ---- Friends sidebar ---- */
-.home>aside{position:sticky;top:12px}@media (max-width:1060px){.home>aside{position:static}}
+/* ---- Sidebar: friends and leaderboard ---- */
+.home>aside{display:flex;flex-direction:column;gap:16px}
+/* Open rooms */
+.rooms{margin-bottom:16px;background:linear-gradient(165deg,#241e40,#1a1630);border:1px solid #3a3160;border-radius:20px;padding:14px 16px}
+.rhead{display:flex;align-items:center;justify-content:space-between;gap:10px}.rhead h2{margin:0;font-size:1.05rem}
+.rlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-top:10px;max-height:230px;overflow:auto}
+.rrow{display:flex;align-items:center;gap:10px;background:#120f20;border:1px solid #ffffff14;border-radius:12px;padding:8px 10px}
+.ric{font-size:1.5rem}.rwho{flex:1;min-width:0}.rwho b{display:block;font-size:.9rem}.rwho small{color:var(--muted);font-size:.75rem}
+.rrow a{padding:7px 12px;text-decoration:none;font-size:.82rem;white-space:nowrap}.rempty{margin:8px 0 0;font-size:.88rem}
+/* Quick play on game cards */
+.cardBtns{display:flex;gap:8px;align-items:center;margin-top:auto}.cardBtns .play{margin-top:0}
+.qp{display:inline-flex;align-items:center;gap:4px;padding:8px 12px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff2a;font-weight:800;font-size:.82rem;color:#fff;transition:background .15s}.qp:hover{background:#ffffff26}
+/* Invites */
+#invites:empty{display:none}#invites{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.invBan{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:16px;background:linear-gradient(120deg,#5b3bd6,#c2368f);box-shadow:0 10px 30px #0006;animation:peek .3s ease-out}
+.invBan .av{width:36px;height:36px}.invBan div{flex:1}.invBan a{padding:8px 16px;text-decoration:none}.invBan button{background:none;border:0;color:#fff;font-size:1.1rem;cursor:pointer}
+/* Leaderboard */
+.lbTabs{display:flex;gap:6px;margin:8px 0}.lbTabs button{flex:1;padding:7px;border-radius:10px;border:1px solid #4a4166;background:#120f20;color:var(--text);font-weight:800;cursor:pointer}.lbTabs button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.lbBox select{width:100%;background:#120f20;border:1px solid #4a4166;border-radius:10px;padding:8px;color:var(--text);font-weight:700}
+.lbList{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-direction:column;gap:5px}
+.lbList li{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:#ffffff08;cursor:pointer}.lbList li:hover{background:#ffffff14}
+.lbList .lbN{width:24px;text-align:center;font-weight:900}.lbList .av{width:26px;height:26px;font-size:.72rem}.lbList b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbList em{font-style:normal;color:var(--accent);font-weight:900;font-size:.85rem}
+/* Profile */
+.profBtn{background:none;border:0;padding:0;cursor:pointer;border-radius:50%}.profBtn:hover .av{box-shadow:0 0 0 3px var(--accent)}
+.profM{width:min(100%,620px)}.profTop{display:flex;align-items:center;gap:14px}.profTop .av{width:64px;height:64px;font-size:1.6rem}.profTop h2{margin:0}
+.pstat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.pstat div{background:#120f20;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.pstat b{display:block;font-size:1.4rem;color:var(--accent)}.pstat small{color:var(--muted);font-weight:700}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:8px 0 14px}
+.bdg{display:flex;align-items:center;gap:8px;padding:8px;border-radius:12px;background:#120f20;border:1px solid var(--line)}.bdg i{font-style:normal;font-size:1.5rem}.bdg b{display:block;font-size:.8rem}.bdg small{font-size:.68rem;color:var(--muted)}
+.bdg.off{opacity:.38;filter:grayscale(1)}.bdg.on{border-color:#f8bd5988;box-shadow:0 0 14px #f8bd5922}
+.ptable{width:100%;border-collapse:collapse;font-size:.88rem}.ptable th{text-align:left;color:var(--muted);font-size:.75rem;padding:4px 6px}.ptable td{padding:6px;border-top:1px solid #ffffff10}.ptable td:not(:first-child),.ptable th:not(:first-child){text-align:right}
+.who b[data-prof]{cursor:pointer}.who b[data-prof]:hover{text-decoration:underline}
 .fbox{background:linear-gradient(165deg,#241e40,#1a1630);border:1px solid #3a3160;border-radius:20px;padding:16px 18px;box-shadow:0 10px 30px #0005}
 .fhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .fhead h2{margin:0;font-size:1.15rem;display:flex;align-items:center;gap:8px}
@@ -80,31 +109,46 @@
 .fr button,.fr a{padding:6px 10px;font-size:.8rem}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#666;margin-right:5px}.dot.on{background:#5fd39a;box-shadow:0 0 8px #5fd39a}
 .fmsg{min-height:1.2em;font-size:.85rem;color:var(--muted);margin-top:6px}
+.career{grid-column:1/-1;display:grid;grid-template-columns:1.3fr repeat(4,minmax(90px,.7fr));gap:10px;padding:16px 18px;border-radius:22px;background:linear-gradient(120deg,#30235f,#1c3760);border:1px solid #7b69bd;box-shadow:0 18px 50px #0007;margin-bottom:4px}.career .welcome{display:flex;gap:12px;align-items:center}.career .welcome .av{width:54px;height:54px}.careerStat{background:#09071655;border:1px solid #ffffff1a;border-radius:14px;padding:9px 11px}.careerStat b{display:block;font-size:1.15rem}.careerStat small{color:#bbb2d2;font-weight:700}.xpbar{height:7px;background:#100c25;border-radius:8px;overflow:hidden;margin-top:7px}.xpbar i{display:block;height:100%;background:linear-gradient(90deg,#ffd36b,#ff7ab6);border-radius:inherit}.history{display:grid;gap:6px;margin-top:8px}.matchRow{display:grid;grid-template-columns:1fr auto auto;gap:9px;align-items:center;padding:8px 10px;background:#120f20;border-radius:10px;font-size:.82rem}.matchRow .win{color:#5fd39a}.matchRow .loss{color:#ff7a85}.matchRow .draw{color:#ffd27a}@media(max-width:800px){.career{grid-template-columns:repeat(2,1fr)}.career .welcome{grid-column:1/-1}}@media(max-width:480px){.career{grid-template-columns:1fr 1fr;padding:12px}.careerStat b{font-size:1rem}}
 </style></head><body>
 <header class="top"><div class="brand"><img src="logo.svg" alt="" width="36" height="36" style="border-radius:10px;box-shadow:0 4px 14px #ec489955"> Game Night Arcade</div><div class="user" id="user"></div></header>
 <section class="hero"><div class="floaters" aria-hidden="true"><span style="left:6%;top:18%">🎲</span><span style="left:16%;top:62%;animation-delay:-2s">🃏</span><span style="right:8%;top:22%;animation-delay:-4s">🎱</span><span style="right:17%;top:66%;animation-delay:-1s">🎯</span><span style="left:30%;top:8%;animation-delay:-3s">⛳</span><span style="right:30%;top:6%;animation-delay:-5s">👑</span></div>
 <img class="logoBig" src="logo.svg" alt="">
-<h1>Game Night <span>Arcade</span></h1><p class="tag" id="tagline">Eleven multiplayer games in your browser. Start a room, share the code, and play together.</p>
-<div class="chips"><span>🎮 11 games</span><span>👥 Play with friends</span><span>🤖 Bots included</span><span>💬 Chat in every game</span></div>
+<h1>Game Night <span>Arcade</span></h1><p class="tag" id="tagline">Twenty-four multiplayer games in your browser. Start a room, share the code, and play together.</p>
+<div class="chips"><span>🎮 24 games</span><span>👥 Play with friends</span><span>🤖 Bots included</span><span>💬 Chat in every game</span></div>
 <div id="gate"></div></section>
-<div class="home" id="home" hidden><main><div class="toolbar"><div class="filters" role="group" aria-label="Filter games"><button class="on" data-f="all">All</button><button data-f="cards">Cards</button><button data-f="board">Board</button><button data-f="skill">Skill</button><button data-f="party">Party</button></div>
+<div class="home" id="home" hidden><section class="career" id="career" hidden></section><main><div class="toolbar"><div class="filters" role="group" aria-label="Filter games"><button class="on" data-f="all">All</button><button data-f="cards">Cards</button><button data-f="board">Board</button><button data-f="skill">Skill</button><button data-f="party">Party</button></div>
 <label class="search"><span aria-hidden="true">🔎</span><input id="q" placeholder="Search games" aria-label="Search games"></label></div>
+<div id="invites"></div><section class="rooms" id="rooms"></section>
 <div class="grid" id="grid"></div></main>
-<aside id="friends"></aside></div>
+<aside><div id="friends"></div><div id="lb" class="fbox lbBox"></div></aside></div>
 <div class="preview" id="preview" hidden></div>
 <script>
 const GAMES=[
  {id:'world-monopoly',name:'World Monopoly',icon:'🌍',art:['🌍','🏨','💰'],g1:'#11998e',g2:'#2b5876',c:'#2fb36b',tag:'board',players:'2–6 players',bots:true,feat:true,desc:'Buy cities around the world, build hotels, trade and bid at auctions. Pick a small, big or very big map, or the Lucky map. Full rules you can customize.'},
  {id:'uno',name:'Uno',icon:'🟥',art:['🃏','🟥','🔄'],g1:'#ff512f',g2:'#f09819',c:'#ff9a5a',tag:'cards',players:'2–6 players',bots:true,desc:'Match colors and numbers, drop skips, reverses and +4s, and shout UNO before your last card.'},
  {id:'ludo',name:'Ludo',icon:'🎲',art:['🎲','♟️','⭐'],g1:'#ee0979',g2:'#ff6a00',c:'#ef5b5b',tag:'board',players:'2–4 players',bots:true,desc:'Pick your color, race all four pawns home, and knock rivals back to start.'},
- {id:'blackjack',name:'Blackjack',icon:'🃏',art:['🂡','🪙','💎'],g1:'#134e5e',g2:'#71b280',c:'#f8bd59',tag:'cards',players:'1–5 players',desc:'Beat the 3D dealer to 21. Hit, stand, double down or split pairs.'},
+ {id:'blackjack',house:true,name:'Blackjack',icon:'🃏',art:['🂡','🪙','💎'],g1:'#134e5e',g2:'#71b280',c:'#f8bd59',tag:'cards',players:'1–5 players',desc:'Beat the 3D dealer to 21. Hit, stand, double down or split pairs.'},
  {id:'holdem',name:'Texas Hold\x27em',icon:'👑',art:['👑','♠️','🔥'],g1:'#4a00e0',g2:'#8e2de2',c:'#b04dff',tag:'cards',players:'2–8 players',bots:true,desc:'No-limit poker at a glowing fantasy table. Bluff, raise and go all in.'},
  {id:'minigolf',name:'Minigolf',icon:'⛳',art:['⛳','🏌️','🧲'],g1:'#56ab2f',g2:'#1f9ec9',c:'#5fd39a',tag:'skill',players:'1–4 players',desc:'A 3D course with hills, water and a bridge. Grab power-ups to help yourself or sabotage rivals.'},
- {id:'three-card',name:'Three Card Poker',icon:'♠️',art:['♠️','♥️','🪙'],g1:'#0f9b8e',g2:'#0a4f5c',c:'#3fd6c0',tag:'cards',players:'1–4 players',desc:'Ante up, add a Pair Plus bet, then play or fold against the dealer.'},
+ {id:'three-card',house:true,name:'Three Card Poker',icon:'♠️',art:['♠️','♥️','🪙'],g1:'#0f9b8e',g2:'#0a4f5c',c:'#3fd6c0',tag:'cards',players:'1–4 players',desc:'Ante up, add a Pair Plus bet, then play or fold against the dealer.'},
  {id:'eight-ball',name:'8 Ball Pool',icon:'🎱',art:['🎱','🟡','🔴'],g1:'#1d976c',g2:'#093028',c:'#4fb3ff',tag:'skill',players:'2 players',desc:'Claim solids or stripes, clear your group, then sink the 8 to win.'},
  {id:'draw-guess',name:'Draw & Guess',icon:'✏️',art:['🎨','✏️','💡'],g1:'#f857a6',g2:'#ff5858',c:'#ff7eb6',tag:'party',players:'2–8 players',desc:'One player draws a secret word while everyone races to guess it.'},
  {id:'darts',name:'Darts',icon:'🎯',art:['🎯','🍺','🏆'],g1:'#232526',g2:'#b21f1f',c:'#ff8a5c',tag:'skill',players:'1–4 players',desc:'Play 301 or 501 in the pub. Steady your wobbling aim and check out on exactly zero.'},
- {id:'block-baron',name:'Block Baron',icon:'⌂',art:['🏙️','👑','🔑'],g1:'#f7971e',g2:'#8e44ad',c:'#e8c46a',tag:'board',players:'2–4 players',bots:true,desc:'Buy blocks, collect rent and upgrade your color sets. Last baron standing wins.'}
+ {id:'block-baron',name:'Block Baron',icon:'⌂',art:['🏙️','👑','🔑'],g1:'#f7971e',g2:'#8e44ad',c:'#e8c46a',tag:'board',players:'2–4 players',bots:true,desc:'Buy blocks, collect rent and upgrade your color sets. Last baron standing wins.'},
+ {id:'trivia',name:'Trivia',icon:'🧠',art:['🧠','❓','🏆'],g1:'#7f00ff',g2:'#e100ff',c:'#c38bff',tag:'party',players:'1–12 players',bots:true,isNew:true,desc:'A quiz show on everyone\x27s phone. Answer fast for more points, build streaks and top the podium.'},
+ {id:'codewords',name:'Code Words',icon:'🕵️',art:['🕵️','🟥','🟦'],g1:'#cb2d3e',g2:'#2f5fe0',c:'#ff7a85',tag:'party',players:'4–12 players',isNew:true,desc:'Two teams, two spymasters, 25 words. Give one-word clues, find your agents and dodge the assassin.'},
+ {id:'chess',name:'Chess',icon:'♟️',art:['♟️','♛','♞'],g1:'#8e6e4b',g2:'#3a2a1a',c:'#efd9b4',tag:'board',players:'2 players',bots:true,isNew:true,desc:'The classic, with every rule. Tap a piece to see its moves, offer a draw, or take on the bot.'},
+ {id:'checkers',name:'Checkers',icon:'⛀',art:['🔴','⚫','👑'],g1:'#c31432',g2:'#240b36',c:'#ff5a6a',tag:'board',players:'2 players',bots:true,isNew:true,desc:'Jump, chain captures and crown your kings. Forced captures on or off.'},
+ {id:'connect4',name:'Connect 4',icon:'🔴',art:['🔴','🟡','🔵'],g1:'#2f6fe0',g2:'#1d2b64',c:'#ffd23f',tag:'board',players:'2 players',bots:true,isNew:true,desc:'Drop discs and line up four in a row before your rival does. Quick rematches.'},
+ {id:'battleship',name:'Battleship',icon:'🚢',art:['🚢','💥','🌊'],g1:'#0f4c75',g2:'#3282b8',c:'#4fb3ff',tag:'board',players:'2 players',bots:true,isNew:true,desc:'Hide your fleet, then hunt the enemy ships square by square. Hits explode, misses splash.'},
+ {id:'yahtzee',name:'Yahtzee',icon:'🎲',art:['🎲','🎯','✨'],g1:'#f7971e',g2:'#c2185b',c:'#ffd27a',tag:'party',players:'1–6 players',bots:true,isNew:true,desc:'Roll five 3D dice up to three times, hold the keepers and fill your scorecard.'},
+ {id:'dots-boxes',name:'Dots and Boxes',icon:'🔲',art:['•','🔲','•'],g1:'#167c80',g2:'#1d3557',c:'#43d9c0',tag:'board',players:'2–4 players',bots:true,isNew:true,desc:'Draw lines, complete boxes and steal extra turns in the classic pencil-and-paper strategy game.'},
+ {id:'twenty-questions',name:'20 Questions',icon:'❓',art:['❓','💭','💡'],g1:'#654ea3',g2:'#93278f',c:'#c5a4ff',tag:'party',players:'2–12 players',bots:true,isNew:true,desc:'Think of anything, answer yes-or-no questions, and see who can uncover the secret.'},
+ {id:'knockout',name:'Knockout',icon:'💥',art:['💥','🥊','🏆'],g1:'#c31432',g2:'#5c164e',c:'#ff7180',tag:'board',players:'2–8 players',bots:true,isNew:true,desc:'Shove rivals across a tiny arena and send them over the edge. Last fighter standing wins.'},
+ {id:'tanks',name:'Tanks',icon:'💣',art:['🛡️','💣','💥'],g1:'#3f5f35',g2:'#172417',c:'#a8d26d',tag:'skill',players:'2–4 players',bots:true,isNew:true,desc:'Turn, move and fire through a tactical battlefield. Three hits knock a tank out.'},
+ {id:'shuffleboard',name:'Shuffleboard',icon:'🥌',art:['🥌','🎯','✨'],g1:'#19747e',g2:'#124559',c:'#7ee6e1',tag:'skill',players:'1–4 players',bots:true,isNew:true,desc:'Choose your lane and power, bump rival pucks, and settle into the highest scoring zone.'},
+ {id:'mancala',name:'Mancala',icon:'🪨',art:['🪨','🌰','🏆'],g1:'#b66a2c',g2:'#5b2c15',c:'#ffb14e',tag:'board',players:'2 players',bots:true,isNew:true,desc:'Sow stones around the board, earn extra turns and capture from the opposite pit.'}
 ];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -113,10 +157,40 @@ let filt='all';
 function render(){const g=$('grid'),q=($('q').value||'').trim().toLowerCase();
   const list=GAMES.filter(x=>(filt==='all'||x.tag===filt)&&(!q||x.name.toLowerCase().includes(q)||x.desc.toLowerCase().includes(q)));
   g.innerHTML=list.length?list.map(x=>`<a class="game${x.feat&&filt==='all'&&!q?' feat':''}" href="games/${x.id}.html" style="--c:${x.c};--g1:${x.g1};--g2:${x.g2}">
-    <div class="art" aria-hidden="true">${x.feat&&filt==='all'&&!q?'<span class="badge">⭐ FEATURED</span>':''}<span class="d1">${x.art[1]}</span><span class="m">${x.art[0]}</span><span class="d2">${x.art[2]}</span></div>
-    <div class="gbody"><h2>${x.name}</h2><p>${x.desc}</p><div class="meta"><span>👥 ${x.players}</span><span>${x.tag}</span>${x.bots?'<span>🤖 bots</span>':''}</div><span class="play">Play →</span></div></a>`).join(''):'<p class="empty">No games match that search.</p>'}
+    <div class="art" aria-hidden="true">${x.feat&&filt==='all'&&!q?'<span class="badge">⭐ FEATURED</span>':x.isNew?'<span class="badge" style="background:#2fb36b;color:#fff">✨ NEW</span>':''}<span class="d1">${x.art[1]}</span><span class="m">${x.art[0]}</span><span class="d2">${x.art[2]}</span></div>
+    <div class="gbody"><h2>${x.name}</h2><p>${x.desc}</p><div class="meta"><span>👥 ${x.players}</span><span>${x.tag}</span>${x.bots?'<span>🤖 bots</span>':''}</div><span class="cardBtns"><span class="qp" data-qp="${x.id}" role="button" title="Join an open room, or start one others can join">⚡ Quick play</span><span class="play">Play →</span></span></div></a>`).join(''):'<p class="empty">No games match that search.</p>'}
 document.querySelectorAll('.filters button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.filters button').forEach(x=>x.classList.toggle('on',x===b));filt=b.dataset.f;render()});
 $('q').oninput=render;render();
+// Quick play: jump straight into an open room of this game (or start one).
+$('grid').addEventListener('click',e=>{const q=e.target.closest('[data-qp]');if(!q)return;e.preventDefault();location.href='games/'+q.dataset.qp+'.html?quick=1'});
+// Small modal helper for the home page.
+function openM(html,cls){const root=document.createElement('div');root.className='modal-back';root.innerHTML='<div class="modal '+(cls||'')+'" role="dialog" aria-modal="true">'+html+'</div>';document.body.append(root);root.onclick=e=>{if(e.target===root)root.remove()};addEventListener('keydown',function k(e){if(e.key==='Escape'){root.remove();removeEventListener('keydown',k)}});return root}
+// ---- Profiles: stats per game and badges ----
+async function showProfile(id){const p=await fetch('/api/profile/'+encodeURIComponent(id)).then(r=>r.json()).catch(()=>null);if(!p||p.error)return;
+  const rows=GAMES.filter(g=>p.played[g.id]).map(g=>`<tr><td>${g.icon} ${esc(g.name)}</td><td>${p.played[g.id]}</td><td>${p.won[g.id]||0}</td><td>${Math.round(100*(p.won[g.id]||0)/p.played[g.id])}%</td></tr>`).join('');
+  const got=p.badges.filter(b=>b.earned).length;
+  const m=openM(`<div class="profTop">${avHTML(p)}<div><h2>${esc(p.name)}</h2><span class="muted">Level ${p.level} Â· ${esc(p.rank)}</span></div></div>
+    <div class="pstat"><div><b>${p.trophies}</b><small>Trophies</small></div><div><b>${p.totalWon}</b><small>Wins</small></div><div><b>${p.winRate}%</b><small>Win rate</small></div></div>
+    <div class="eyebrow">Level ${p.level} progress Â· ${p.currentXp} / ${p.nextXp} XP</div><div class="xpbar"><i style="width:${Math.min(100,100*p.currentXp/p.nextXp)}%"></i></div>
+    <div class="eyebrow">Badges · ${got} of ${p.badges.length}</div><div class="badges">${p.badges.map(b=>`<div class="bdg ${b.earned?'on':'off'}" title="${esc(b.how)}"><i>${b.icon}</i><div><b>${esc(b.name)}</b><small>${esc(b.how)}</small></div></div>`).join('')}</div>
+    <div class="eyebrow">By game</div>${rows?`<table class="ptable"><tr><th>Game</th><th>Played</th><th>Won</th><th>Win %</th></tr>${rows}</table>`:'<p class="muted">No finished games yet.</p>'}
+    <button class="ghost wide" style="margin-top:14px" id="pfClose">Close</button>`,'profM');m.querySelector('#pfClose').onclick=()=>m.remove()}
+async function loadCareer(){const r=await fetch('/api/career');if(!r.ok)return;const c=await r.json(),box=$('career'),last=c.lastPlayed&&GAMES.find(g=>g.id===c.lastPlayed.game);box.hidden=false;box.innerHTML=`<div class="welcome">${avHTML(c)}<div><div class="eyebrow">Welcome back</div><b style="font-size:1.25rem">${esc(c.name)}</b><div class="muted">${last?`Continue ${last.icon} ${esc(last.name)}`:'Your gaming career starts here'}</div></div></div><div class="careerStat"><small>Global level</small><b>${c.level}</b><div class="xpbar"><i style="width:${Math.min(100,100*c.currentXp/c.nextXp)}%"></i></div></div><div class="careerStat"><small>Rank</small><b>${esc(c.rank)}</b></div><div class="careerStat"><small>Trophies</small><b>${c.trophies}</b></div><div class="careerStat"><small>Win streak</small><b>${c.currentStreak} ðŸ”¥</b></div>`}
+// ---- Open rooms: join one that's waiting, or watch a game in progress ----
+async function loadRooms(){const r=await fetch('/api/rooms');if(!r.ok)return;const {rooms}=await r.json();
+  $('rooms').innerHTML=`<div class="rhead"><h2>🟢 Open rooms</h2><span class="muted" style="font-size:.85rem">${rooms.length?rooms.length+' open now':''}</span></div>`+(rooms.length?`<div class="rlist">${rooms.map(x=>{const g=GAMES.find(g=>g.id===x.game)||{};return `<div class="rrow"><span class="ric">${g.icon||'🎮'}</span><div class="rwho"><b>${esc(g.name||x.game)}</b><small>${esc(x.host)}'s room · ${x.players}${x.max?'/'+x.max:''} online · ${x.started?'in progress':'waiting'}${x.friendsOnly?' · 🔒 friends':''}</small></div><a class="${x.started?'ghost':'primary'}" href="games/${x.game}.html?room=${x.code}">${x.started?'👀 Watch':'Join'}</a></div>`}).join('')}</div>`:'<p class="muted rempty">No open rooms right now. Press ⚡ Quick play on a game to start one others can join.</p>')}
+// ---- Leaderboard: wins this week or all time, for all games or one ----
+let lbGame='all',lbAll=false;
+async function loadLB(){const r=await fetch('/api/leaderboard?game='+encodeURIComponent(lbGame)+(lbAll?'&period=all':''));if(!r.ok)return;const L=await r.json();
+  $('lb').innerHTML=`<div class="fhead"><h2>🏆 Leaderboard</h2></div><div class="lbTabs"><button class="${lbAll?'':'on'}" data-lp="w">This week</button><button class="${lbAll?'on':''}" data-lp="a">All time</button></div>
+    <select id="lbGame" aria-label="Game"><option value="all">All games</option>${GAMES.filter(g=>!g.house).map(g=>`<option value="${g.id}"${g.id===lbGame?' selected':''}>${g.icon} ${esc(g.name)}</option>`).join('')}</select>
+    <ol class="lbList">${L.top.length?L.top.map((u,i)=>`<li data-prof="${esc(u.id)}" title="See profile"><span class="lbN">${['🥇','🥈','🥉'][i]||i+1}</span>${avHTML(u)}<b>${esc(u.name)}</b><em>${u.wins} win${u.wins===1?'':'s'}</em></li>`).join(''):'<p class="muted" style="margin:4px 0;font-size:.85rem">No wins yet. Finish a game to get on the board!</p>'}</ol>`;
+  $('lb').querySelectorAll('[data-lp]').forEach(b=>b.onclick=()=>{lbAll=b.dataset.lp==='a';loadLB()});$('lbGame').onchange=e=>{lbGame=e.target.value;loadLB()};
+  $('lb').querySelectorAll('[data-prof]').forEach(li=>li.onclick=()=>showProfile(li.dataset.prof))}
+// ---- Invites from friends ----
+const seenInv=new Set();
+function showInvites(list){$('invites').innerHTML=(list||[]).filter(x=>!seenInv.has(x.code+x.ts)).map(x=>{const g=GAMES.find(g=>g.id===x.game)||{};return `<div class="invBan">${avHTML(x)}<div><b>${esc(x.name)}</b> invited you to play <b>${g.icon||''} ${esc(g.name||x.game)}</b></div><a class="primary" href="games/${x.game}.html?room=${x.code}">Join</a><button data-dis="${esc(x.code+x.ts)}" aria-label="Dismiss">✕</button></div>`}).join('');
+  $('invites').querySelectorAll('[data-dis]').forEach(b=>b.onclick=()=>{seenInv.add(b.dataset.dis);b.parentNode.remove()})}
 
 const next=new URLSearchParams(location.search).get('next');
 const safeNext=next&&next.startsWith('/')&&!next.startsWith('//')?next:null;
@@ -137,15 +211,15 @@ function editNick(u){
   const rs=root.querySelector('#nkReset');if(rs)rs.onclick=()=>save('')}
 function showLoggedIn(u){
   if(safeNext){location.replace(safeNext);return}
-  $('user').innerHTML=(u.avatar?`<img class="av" src="${esc(u.avatar)}" alt="">`:`<span class="av">${esc(u.name[0])}</span>`)+`<button class="nickBtn" id="nickBtn" title="Change your nickname"><span>${esc(u.name)}</span><i>✏️</i></button><a class="ghost" href="/auth/logout">Log out</a>`;
-  $('nickBtn').onclick=()=>editNick(u);
+  $('user').innerHTML=`<button class="profBtn" id="profBtn" title="Your profile and badges">${u.avatar?`<img class="av" src="${esc(u.avatar)}" alt="">`:`<span class="av">${esc(u.name[0])}</span>`}</button>`+`<button class="nickBtn" id="nickBtn" title="Change your nickname"><span>${esc(u.name)}</span><i>✏️</i></button><a class="ghost" href="/auth/logout">Log out</a>`;
+  $('nickBtn').onclick=()=>editNick(u);$('profBtn').onclick=()=>showProfile('me');
   $('gate').innerHTML='<div class="joinbox"><input id="code" maxlength="6" placeholder="ROOM CODE" aria-label="Room code" autocomplete="off"><button class="primary" id="join">Join game</button></div><p class="muted" id="joinMsg" style="font-size:.9rem;min-height:1.2em;margin:8px 0 0"></p>';
   $('home').hidden=false;
   const join=async()=>{const c=$('code').value.trim().toUpperCase(),m=$('joinMsg');if(c.length<4){m.textContent='Enter the 6-letter code your friend shared.';return}
     const res=await fetch('/api/room/'+encodeURIComponent(c));if(!res.ok){const j=await res.json().catch(()=>({}));m.textContent=res.status===403?j.error:'No room with that code. Check it and try again.';return}
     const room=await res.json();location.href='games/'+room.game+'.html?room='+room.code};
   $('join').onclick=join;$('code').onkeydown=e=>{if(e.key==='Enter')join()};
-  loadFriends();setInterval(()=>{if(!document.hidden)loadFriends()},8000);
+  loadCareer();loadFriends();loadRooms();loadLB();setInterval(()=>{if(!document.hidden){loadFriends();loadRooms()}},8000);setInterval(()=>{if(!document.hidden)loadLB()},30000);
 }
 // ---- Friends: add by friend code, accept requests, see what friends are playing and join them ----
 const TITLE=Object.fromEntries(GAMES.map(g=>[g.id,g.name]));
@@ -153,10 +227,10 @@ const avHTML=u=>u.avatar?`<img class="av" src="${esc(u.avatar)}" alt="">`:`<span
 let fmsg='';
 async function friendPost(action,body){const r=await fetch('/api/friends/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));fmsg=j.msg||j.error||'';await loadFriends()}
 async function loadFriends(){
-  const r=await fetch('/api/friends');if(!r.ok)return;const F=await r.json(),box=$('friends');box.hidden=false;
+  const r=await fetch('/api/friends');if(!r.ok)return;const F=await r.json(),box=$('friends');box.hidden=false;showInvites(F.invites);
   const typed=$('fcodeIn')?$('fcodeIn').value:'',focused=document.activeElement&&document.activeElement.id==='fcodeIn';
   const row=f=>{const rm=f.room;let status=f.online?(rm?`Playing ${esc(TITLE[rm.game]||rm.game)}${rm.started?'':' (in lobby)'} · ${rm.players} online`:'Online'):'Offline';
-    return `<div class="fr">${avHTML(f)}<div class="who"><b>${esc(f.name)}</b><small class="${f.online?'on':''}"><span class="dot${f.online?' on':''}"></span>${status}${rm&&rm.friendsOnly?' · 🔒 friends only':''}${rm&&rm.private?' · 🔒 private room':''}</small></div>${rm&&!rm.private?`<a class="primary" href="games/${esc(rm.game)}.html?room=${esc(rm.code)}">Join</a>`:''}<button class="ghost" data-rm="${esc(f.id)}" title="Remove friend" aria-label="Remove ${esc(f.name)}">✕</button></div>`};
+    return `<div class="fr">${avHTML(f)}<div class="who"><b data-prof="${esc(f.id)}" title="See profile">${esc(f.name)}</b><small class="${f.online?'on':''}"><span class="dot${f.online?' on':''}"></span>${status}${rm&&rm.friendsOnly?' · 🔒 friends only':''}${rm&&rm.private?' · 🔒 private room':''}</small></div>${rm&&!rm.private?`<a class="primary" href="games/${esc(rm.game)}.html?room=${esc(rm.code)}">Join</a>`:''}<button class="ghost" data-rm="${esc(f.id)}" title="Remove friend" aria-label="Remove ${esc(f.name)}">✕</button></div>`};
   box.innerHTML=`<div class="fbox"><div class="fhead"><h2>👥 Friends</h2><div class="fcode">Your friend code <b id="myCode" title="Copy">${esc(F.code)}</b></div></div>
     <div class="fadd"><input id="fcodeIn" maxlength="6" placeholder="FRIEND CODE" aria-label="Friend code" autocomplete="off"><button class="secondary" id="fAdd">Add friend</button></div>
     <div class="fmsg" id="fmsg">${esc(fmsg)}</div>
@@ -167,6 +241,7 @@ async function loadFriends(){
   const add=()=>{const c=inp.value.trim().toUpperCase();if(c.length<4){fmsg='Enter your friend\x27s 6-letter code.';$('fmsg').textContent=fmsg;return}inp.value='';friendPost('add',{code:c})};
   $('fAdd').onclick=add;inp.onkeydown=e=>{if(e.key==='Enter')add()};
   $('myCode').onclick=()=>navigator.clipboard?.writeText(F.code).then(()=>{fmsg='Friend code copied.';$('fmsg').textContent=fmsg});
+  box.querySelectorAll('[data-prof]').forEach(b=>b.onclick=()=>showProfile(b.dataset.prof));
   box.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>friendPost('accept',{id:b.dataset.acc}));
   box.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>friendPost('decline',{id:b.dataset.dec}));
   box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{if(confirm('Remove this friend?'))friendPost('remove',{id:b.dataset.rm})});

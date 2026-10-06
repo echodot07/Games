@@ -16,7 +16,7 @@ function cardHTML(c,hidden){if(hidden)return '<div class="card back" aria-label=
 const SFX=(()=>{
   let ctx=null,master=null,muted=false;const last={};
   try{muted=localStorage.getItem('sfxMuted')==='1'}catch{}
-  function ac(){if(!ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ctx=new A();master=ctx.createGain();master.gain.value=.45;master.connect(ctx.destination)}if(ctx.state==='suspended')ctx.resume();return ctx}
+  function ac(){if(!ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ctx=new A();master=ctx.createGain();master.gain.value=Number(localStorage.getItem('gameSfxVolume')||.7)*Number(localStorage.getItem('gameMasterVolume')||.8)*.65;master.connect(ctx.destination)}if(ctx.state==='suspended')ctx.resume();return ctx}
   // Browsers only allow audio after the first click or key press.
   ['pointerdown','keydown'].forEach(e=>addEventListener(e,()=>ac(),{once:true,capture:true}));
   function tone(f,d,type='sine',v=.2,to=null,at=0){const c=ctx,t=c.currentTime+at,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(g).connect(master);o.start(t);o.stop(t+d+.02)}
@@ -65,9 +65,71 @@ const SFX=(()=>{
     play(n,opts){if(muted||!S[n])return;const now=performance.now();if(last[n]&&now-last[n]<(opts&&opts.gap||45))return;last[n]=now;if(!ac()||ctx.state!=='running')return;try{S[n]()}catch{}},
     get muted(){return muted},
     set muted(v){muted=!!v;try{localStorage.setItem('sfxMuted',muted?'1':'0')}catch{}},
+    get volume(){return Number(localStorage.getItem('gameSfxVolume')||.7)},
+    set volume(v){v=Math.max(0,Math.min(1,Number(v)));try{localStorage.setItem('gameSfxVolume',v)}catch{}if(master)master.gain.value=v*Number(localStorage.getItem('gameMasterVolume')||.8)*.65},
   };
 })();
 // Soft click on every button press.
 addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&!b.disabled&&!b.closest('.nosfx'))SFX.play('click')},true);
+// Universal scene feedback: game pages redraw their boards as state changes. Detect newly
+// created pieces/marks and give them a short physical entrance plus an appropriate sound.
+// Individual games can still layer their own richer SFX on top.
+addEventListener('DOMContentLoaded',()=>{
+  const pieceSel='.piece,.token,.disc,.checker,.pawn,.fighter,.tank,.ball,.die,.mark,.ship,.card';
+  let queued=false;
+  const observer=new MutationObserver(records=>{
+    let piece=null;
+    for(const rec of records){
+      for(const n of rec.addedNodes){
+        if(n.nodeType!==1)continue;
+        if(n.matches?.(pieceSel)){piece=n;break}
+        piece=n.querySelector?.(pieceSel);if(piece)break;
+      }
+      if(piece)break;
+    }
+    if(!piece||queued)return;queued=true;piece.classList.add('game-pop');
+    const sound=piece.matches('.card')?'deal':piece.matches('.mark')?'thud':piece.matches('.die')?'dice':'place';
+    SFX.play(sound,{gap:110});setTimeout(()=>{piece?.classList.remove('game-pop');queued=false},360);
+  });
+  observer.observe(document.body,{subtree:true,childList:true});
+});
 // Compare a summary of a game's state with the previous one; fn(prev, now) plays sounds for what changed.
 const _sfxPrev={};SFX.diff=(key,now,fn)=>{const prev=_sfxPrev[key];_sfxPrev[key]=now;if(prev)try{fn(prev,now)}catch{}};
+
+// ---- Shared game runtime -------------------------------------------------
+// A tiny event-driven layer used by every game. Rules/networking stay in each game;
+// this owns sequential presentation, music, fullscreen, pause and celebrations.
+class GameAnimationQueue{
+  constructor(){this.items=[];this.running=false;this.cancelled=false}
+  add(task){this.items.push(task);this.run();return this}
+  wait(ms){return this.add(()=>new Promise(r=>setTimeout(r,ms)))}
+  async run(){if(this.running)return;this.running=true;this.cancelled=false;while(this.items.length&&!this.cancelled){const task=this.items.shift();await task()}this.running=false}
+  clear(){this.items.length=0;this.cancelled=true;this.running=false}
+  get busy(){return this.running||this.items.length>0}
+}
+const GAME_EVENTS=new EventTarget();
+const GameMusic=(()=>{
+  let ctx=null,out=null,timer=null,on=false,theme='arcade';
+  let volume=Number(localStorage.getItem('gameMusicVolume')||.18);
+  const scales={arcade:[220,277,330,440],tabletop:[196,247,294,392],sport:[164,220,247,330]};
+  function ensure(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return false;if(!ctx){ctx=new A();out=ctx.createGain();out.gain.value=volume*Number(localStorage.getItem('gameMasterVolume')||.8)*.16;out.connect(ctx.destination)}if(ctx.state==='suspended')ctx.resume();return true}
+  function note(){if(!on||!ensure())return;const ns=scales[theme]||scales.arcade,f=ns[Math.random()*ns.length|0],o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.type='sine';o.frequency.value=f/2;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.5);g.gain.exponentialRampToValueAtTime(.0001,t+3.8);o.connect(g).connect(out);o.start(t);o.stop(t+4);timer=setTimeout(note,2600)}
+  return{start(t='arcade'){theme=t;if(on)return;on=true;localStorage.setItem('gameMusicOn','1');note()},stop(){on=false;localStorage.setItem('gameMusicOn','0');clearTimeout(timer)},refresh(){if(out)out.gain.value=volume*Number(localStorage.getItem('gameMasterVolume')||.8)*.16},get playing(){return on},get volume(){return volume},set volume(v){volume=Math.max(0,Math.min(1,+v));localStorage.setItem('gameMusicVolume',volume);this.refresh()}};
+})();
+const GameFX={events:GAME_EVENTS,queue:GameAnimationQueue,music:GameMusic,
+  emit(type,detail={}){GAME_EVENTS.dispatchEvent(new CustomEvent(type,{detail}))},
+  confetti(){const root=document.createElement('div');root.className='game-confetti';for(let i=0;i<54;i++){const p=document.createElement('i');p.style.cssText=`--x:${Math.random()*100}vw;--r:${Math.random()*720-360}deg;--d:${1.5+Math.random()*1.8}s;--c:${COLORS[i%COLORS.length]}`;root.append(p)}document.body.append(root);setTimeout(()=>root.remove(),3500)},
+  results({title='Winner!',name='',score='',stats='',onRematch}={}){SFX.play('win');this.confetti();const m=modal(`<div class="game-results"><div class="trophy">🏆</div><div class="eyebrow">Game complete</div><h2>${esc(title)}</h2><h3>${esc(name)}</h3>${score?`<div class="final-score">${esc(score)}</div>`:''}${stats?`<p>${esc(stats)}</p>`:''}<div class="result-actions"><button class="primary" id="grAgain">Rematch</button><a class="ghost" href="/">Main menu</a></div></div>`);const b=m.querySelector('#grAgain');b.onclick=()=>{closeModal();onRematch?.()}}
+};
+window.GameFX=GameFX;
+
+addEventListener('DOMContentLoaded',()=>{
+  const row=document.querySelector('.top .row');if(!row)return;
+  const fs=document.createElement('button');fs.className='ghost sfxBtn nosfx';fs.title='Fullscreen (F)';fs.setAttribute('aria-label','Toggle fullscreen');fs.textContent='⛶';
+  fs.onclick=()=>document.fullscreenElement?document.exitFullscreen?.():document.documentElement.requestFullscreen?.();row.prepend(fs);
+  const settings=document.createElement('button');settings.className='ghost sfxBtn nosfx';settings.title='Game settings';settings.setAttribute('aria-label','Game settings');settings.textContent='⚙';
+  settings.onclick=()=>{const master=Number(localStorage.getItem('gameMasterVolume')||.8),m=modal(`<h2>Game settings</h2><label>Master volume <output id="mstOut">${Math.round(master*100)}%</output></label><input id="mstVol" type="range" min="0" max="1" step=".05" value="${master}"><label>SFX volume <output id="sfxOut">${Math.round(SFX.volume*100)}%</output></label><input id="sfxVol" type="range" min="0" max="1" step=".05" value="${SFX.volume}"><label>Music volume <output id="musOut">${Math.round(GameMusic.volume*100)}%</output></label><input id="musVol" type="range" min="0" max="1" step=".05" value="${GameMusic.volume}"><label class="check"><input id="musOn" type="checkbox" ${GameMusic.playing?'checked':''}> Background music</label><button class="primary wide" id="setDone">Done</button>`);m.querySelector('#mstVol').oninput=e=>{localStorage.setItem('gameMasterVolume',e.target.value);m.querySelector('#mstOut').value=Math.round(e.target.value*100)+'%';SFX.volume=SFX.volume;GameMusic.refresh()};m.querySelector('#sfxVol').oninput=e=>{SFX.volume=e.target.value;m.querySelector('#sfxOut').value=Math.round(e.target.value*100)+'%'};m.querySelector('#musVol').oninput=e=>{GameMusic.volume=e.target.value;m.querySelector('#musOut').value=Math.round(e.target.value*100)+'%'};m.querySelector('#musOn').onchange=e=>e.target.checked?GameMusic.start(document.body.dataset.music||'arcade'):GameMusic.stop();m.querySelector('#setDone').onclick=closeModal};row.prepend(settings);
+  if(localStorage.getItem('gameMusicOn')==='1')GameMusic.start(document.body.dataset.music||'arcade');
+  let hoverAt=0;addEventListener('pointerover',e=>{if(!e.target.closest?.('button,a'))return;const n=performance.now();if(n-hoverAt>90){hoverAt=n;SFX.play('tick',{gap:80})}},true);
+  addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select'))return;if(e.key.toLowerCase()==='f'){e.preventDefault();fs.click()}if(e.key.toLowerCase()==='m'){e.preventDefault();document.getElementById('sfxBtn')?.click()}});
+});

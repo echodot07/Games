@@ -143,7 +143,7 @@ function showManage(){
     row.innerHTML=`<strong>${esc(s.name)}</strong> · ${G.props[n].h||0} upgrades · rent ${money(rent(n))}<div class="row" style="margin-top:8px"><button class="ghost sell"${myTurn?'':' disabled'}>Sell ${money(sellValue(n))}</button><button class="ghost upgrade"${canUpgrade(me,n)&&!busy?'':' disabled'}>Upgrade ${money(cost)}</button></div>`;
     row.querySelector('.sell').onclick=()=>Net.act({a:'sell',i:n});row.querySelector('.upgrade').onclick=()=>Net.act({a:'upgrade',i:n});list.append(row)});
 }
-Net.init({game:'block-baron',title:'Block Baron',min:2,max:4,bots:true,colors:playerColors,
+Net.init({game:'block-baron',result:s=>s.phase==='over'&&s.winner>=0?[s.winner]:null,title:'Block Baron',min:2,max:4,bots:true,colors:playerColors,
   onStart:players=>start(players),onAction,getState:()=>G,
   onState:s=>{G=s;render()},
   onResume:s=>{G=s;busy=false;shownOver=false;if(G.phase==='moving')land();else done()}});

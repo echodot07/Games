@@ -1,0 +1,107 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Yahtzee</title><link rel="stylesheet" href="common.css"><style>
+body::before{display:none}
+body{background:radial-gradient(ellipse 80% 60% at 30% -10%,#7a2a8a 0%,#0000 60%),radial-gradient(ellipse 70% 60% at 90% 110%,#1f6d6a 0%,#0000 60%),#140d26}
+main.wrap{max-width:1250px;padding-top:10px;padding-bottom:6px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,480px);gap:20px;align-items:start}
+@media (max-width:980px){.layout{grid-template-columns:1fr;gap:12px}}
+.table{position:relative;border-radius:24px;padding:18px;background:radial-gradient(ellipse at 50% 40%,#1f8a5a,#0f5a3a 70%);box-shadow:0 20px 50px #000a,inset 0 0 0 10px #6b3f1d,inset 0 0 0 13px #3a2210;min-height:min(420px,calc(var(--avH) - 140px));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.turnbar{width:100%;margin:0}
+.tray{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;min-height:110px;align-items:center}
+.tray .dtray{gap:clamp(8px,2vw,18px)}
+.tray .d3{cursor:pointer;transition:filter .15s}
+.tray.can .d3:hover{filter:brightness(1.15)}
+.tray .d3.held{transform:translateY(-12px)!important}
+.tray .d3.held .f{background:radial-gradient(circle at 30% 25%,#fff,#ffe27a 70%);box-shadow:inset 0 0 0 3px #f5a524}
+.holdLbls{display:flex;justify-content:center;gap:clamp(8px,2vw,18px)}.holdLbls span{width:var(--s);text-align:center;font-size:.72rem;font-weight:900;color:#ffe27a;letter-spacing:.08em;visibility:hidden}.holdLbls span.on{visibility:visible}
+.acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.acts button{padding:12px 20px;font-size:1rem}
+.rollsLeft{display:flex;gap:6px;justify-content:center}.rollsLeft i{width:12px;height:12px;border-radius:50%;background:#ffe27a;box-shadow:0 0 6px #ffe27a}.rollsLeft i.used{background:#ffffff33;box-shadow:none}
+.tmsg{color:#e8fff2;font-weight:800;text-align:center;min-height:1.4em}
+.scard{background:linear-gradient(170deg,#fffdf4,#f1ead2);color:#2a1f10;border-radius:16px;padding:10px;box-shadow:0 14px 40px #0009;overflow:auto;max-height:calc(var(--avH) - 30px)}
+.sc{width:100%;border-collapse:collapse;font-size:.86rem}
+.sc th,.sc td{padding:6px 6px;border-bottom:1px solid #2a1f1018;text-align:center;white-space:nowrap}
+.sc th:first-child,.sc td:first-child{text-align:left;font-weight:800}
+.sc thead th{position:sticky;top:-10px;background:#f1ead2;font-size:.78rem}.sc thead th i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.sc th.cur{background:#ffe27a}
+.sc td.pick{cursor:pointer;color:#1f8a5a;font-weight:900;background:#2fb36b1a}.sc td.pick:hover{background:#2fb36b44}.sc td.pick.zero{color:#b3141d;background:#ff5a5a14}
+.sc td.got{font-weight:800}.sc td.new{animation:newsc 1s ease-out}@keyframes newsc{from{background:#ffe27a}}
+.sc tr.sum td{background:#2a1f100d;font-weight:900}.sc tr.total td{background:#2a1f101c;font-size:1rem;font-weight:900}
+.sc small{display:block;font-weight:600;color:#2a1f1099;font-size:.68rem}
+</style></head><body>
+<header class="top"><div class="brand"><i>🎲</i> Yahtzee</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
+<main class="wrap"><div class="layout"><div class="table"><div class="turnbar" id="turnbar"></div><div class="rollsLeft" id="rollsLeft"></div><div><div class="tray" id="tray"></div><div class="holdLbls" id="holdLbls"></div></div><div class="tmsg" id="tmsg"></div><div class="acts" id="acts"></div></div>
+<div class="scard"><table class="sc" id="sc"></table></div></div></main>
+<script src="common.js"></script><script src="net.js"></script><script src="dice3d.js"></script><script>
+const CATS=[['ones','Ones','Add up the 1s'],['twos','Twos','Add up the 2s'],['threes','Threes','Add up the 3s'],['fours','Fours','Add up the 4s'],['fives','Fives','Add up the 5s'],['sixes','Sixes','Add up the 6s'],
+  ['kind3','3 of a kind','All dice, with 3 the same'],['kind4','4 of a kind','All dice, with 4 the same'],['full','Full house','3 + 2 the same: 25'],['small','Small straight','4 in a row: 30'],['large','Large straight','5 in a row: 40'],['yahtzee','Yahtzee','5 the same: 50'],['chance','Chance','Add up all dice']];
+const UPPER=CATS.slice(0,6).map(c=>c[0]),PCOL=['#ef5b5b','#4fb3ff','#5fd39a','#f8bd59','#c38bff','#ff9a5a'];
+let S=null,botT=null,lastRoll=0;
+const tray=Dice3D.create(5,{size:Math.min(62,Math.max(44,innerWidth/10))});
+// ---- Scoring ----
+function score(cat,d){const cnt=[0,0,0,0,0,0,0];d.forEach(v=>cnt[v]++);const sum=d.reduce((a,b)=>a+b,0),mx=Math.max(...cnt),has=n=>cnt[n]>0;
+  const i=UPPER.indexOf(cat);if(i>=0)return cnt[i+1]*(i+1);
+  switch(cat){case 'kind3':return mx>=3?sum:0;case 'kind4':return mx>=4?sum:0;case 'full':return cnt.includes(3)&&cnt.includes(2)||mx===5?25:0;
+    case 'small':return [[1,2,3,4],[2,3,4,5],[3,4,5,6]].some(r=>r.every(has))?30:0;case 'large':return [[1,2,3,4,5],[2,3,4,5,6]].some(r=>r.every(has))?40:0;
+    case 'yahtzee':return mx===5?50:0;case 'chance':return sum}return 0}
+const upperSum=c=>UPPER.reduce((a,k)=>a+(c[k]||0),0);
+const total=p=>{const up=upperSum(p.card);return up+(up>=63?35:0)+CATS.slice(6).reduce((a,[k])=>a+(p.card[k]||0),0)+(p.yb||0)};
+// ---- Host game logic ----
+function start(players){S={players:players.slice(0,6).map((p,i)=>({name:p.name,uid:p.uid,bot:p.bot,color:PCOL[i%6],card:{},yb:0})),turn:0,dice:[1,1,1,1,1],held:[false,false,false,false,false],rolls:0,rollN:0,round:1,phase:'play',last:null,msg:players[0].name+', roll the dice!'};done()}
+function done(){render();scheduleBot()}
+function roll(){if(S.phase!=='play'||S.rolls>=3)return;S.dice=S.dice.map((v,i)=>S.held[i]&&S.rolls?v:1+(Math.random()*6|0));if(!S.rolls)S.held=[false,false,false,false,false];S.rolls++;S.rollN++;
+  S.msg=S.rolls<3?'Tap dice to hold them, then roll again or pick a score.':'Last roll! Pick a box on your scorecard.';done()}
+function hold(i){if(S.phase!=='play'||!S.rolls||S.rolls>=3||!(i>=0&&i<5))return;S.held[i]=!S.held[i];render()}
+function take(cat){const p=S.players[S.turn];if(S.phase!=='play'||!S.rolls||!CATS.some(c=>c[0]===cat)||p.card[cat]!=null)return;
+  let v=score(cat,S.dice);if(Math.max(...[1,2,3,4,5,6].map(n=>S.dice.filter(x=>x===n).length))===5&&p.card.yahtzee===50){p.yb+=100;S.msg='Yahtzee bonus +100! '}else S.msg='';
+  p.card[cat]=v;S.last={p:S.turn,cat,v};S.msg+=p.name+' scores '+v+' for '+CATS.find(c=>c[0]===cat)[1]+'.';
+  S.rolls=0;S.held=[false,false,false,false,false];
+  let n=S.turn;do{n=(n+1)%S.players.length}while(false);if(n===0)S.round++;
+  if(S.round>13){S.phase='over';const t=S.players.map(total),m=Math.max(...t);S.winners=t.map((v,i)=>v===m?i:-1).filter(i=>i>=0);S.msg=S.winners.map(i=>S.players[i].name).join(' & ')+' win'+(S.winners.length>1?'':'s')+' with '+m+' points!';return done()}
+  S.turn=n;done()}
+// Bot: chase the dice it has most of (or a straight), then take the best box left.
+function botStep(){const p=S.players[S.turn],open=CATS.map(c=>c[0]).filter(k=>p.card[k]==null);
+  if(!S.rolls)return roll();
+  const d=S.dice,cnt=[0,0,0,0,0,0,0];d.forEach(v=>cnt[v]++);
+  const best=open.map(k=>({k,v:score(k,d)-(k==='chance'?12:0)-(k==='yahtzee'&&score(k,d)===0?6:0)+(UPPER.includes(k)?score(k,d)-3*(UPPER.indexOf(k)+1):0)})).sort((a,b)=>b.v-a.v)[0];
+  const great=['yahtzee','large','full'].some(k=>open.includes(k)&&score(k,d)>0)||(open.includes('small')&&score('small',d)>0&&!open.includes('large'));
+  if(S.rolls<3&&!great){const uniq=[...new Set(d)].sort((a,b)=>a-b),run=[[1,2,3,4],[2,3,4,5],[3,4,5,6]].map(r=>r.filter(x=>uniq.includes(x)).length);
+    const strTry=(open.includes('large')||open.includes('small'))&&Math.max(...run)>=3&&Math.max(...cnt)<3;
+    if(strTry){const r=[[1,2,3,4],[2,3,4,5],[3,4,5,6]][run.indexOf(Math.max(...run))],used=new Set();S.held=d.map(v=>r.includes(v)&&!used.has(v)&&used.add(v))}
+    else{const mx=Math.max(...cnt.slice(1)),val=cnt.lastIndexOf(mx);S.held=d.map(v=>v===val)}return roll()}
+  take(best.k)}
+function scheduleBot(){clearTimeout(botT);if(!Net.isHost||!S||S.phase!=='play'||!S.players[S.turn].bot)return;botT=setTimeout(()=>{if(S.phase==='play'&&S.players[S.turn].bot)botStep()},S.rolls?1300:800)}
+function onAction(seat,a){if(!S)return;
+  if(a.a==='again'&&S.phase==='over'&&Net.isHost)return start(S.players);
+  if(seat!==S.turn||S.players[seat].bot)return;
+  if(a.a==='roll')roll();if(a.a==='hold')hold(+a.i);if(a.a==='take')take(String(a.cat))}
+// ---- UI ----
+$('tray').append(tray.el);
+function sfx(){if(!S)return;const me=Net.mySeat();SFX.diff('yz',{r:S.rollN,held:S.held.join(),last:S.last?S.last.p+S.last.cat:'',turn:S.turn,phase:S.phase},(a,b)=>{
+  if(b.r!==a.r)SFX.play('dice');else if(b.held!==a.held&&b.last===a.last)SFX.play('pop');
+  if(b.last!==a.last&&S.last){SFX.play(S.last.cat==='yahtzee'&&S.last.v?'jackpot':S.last.v>=25?'buy':S.last.v?'coin':'pay')}
+  if(b.phase==='over'&&a.phase!=='over')setTimeout(()=>SFX.play((S.winners||[]).includes(me)?'win':'lose'),400);
+  else if(b.turn!==a.turn&&b.turn===me)setTimeout(()=>SFX.play('turn'),300)})}
+function render(){if(!S)return;sfx();const me=Net.mySeat(),p=S.players[S.turn],mine=S.phase==='play'&&S.turn===me&&!p.bot;
+  const tb=$('turnbar');tb.textContent=S.phase==='over'?'Game over':mine?'Your turn · round '+Math.min(13,S.round)+' of 13':p.name+'’s turn · round '+Math.min(13,S.round)+' of 13';tb.className='turnbar'+(mine?' mine':'');
+  if(S.rollN!==lastRoll){const fresh=lastRoll===0&&S.rollN>1;lastRoll=S.rollN;if(fresh)tray.set(S.dice);else tray.roll(S.dice.map((v,i)=>S.held[i]&&S.rolls>1?null:v))}
+  if(!S.rollN)tray.set(S.dice);
+  [...tray.el.children].forEach((d,i)=>{d.classList.toggle('held',!!S.held[i]&&S.rolls>0);d.onclick=()=>{if(mine&&S.rolls>0&&S.rolls<3)Net.act({a:'hold',i})}});
+  $('tray').classList.toggle('can',mine&&S.rolls>0&&S.rolls<3);
+  $('holdLbls').style.setProperty('--s',tray.el.style.getPropertyValue('--s'));$('holdLbls').innerHTML=S.held.map(h=>`<span class="${h&&S.rolls>0?'on':''}">HELD</span>`).join('');
+  $('rollsLeft').innerHTML=[0,1,2].map(k=>`<i class="${k<S.rolls?'used':''}" title="Rolls"></i>`).join('');
+  $('tmsg').textContent=S.msg;
+  $('acts').innerHTML=S.phase==='over'?(Net.isHost?'<button class="primary" data-a="again">🔁 Play again</button>':''):mine?`<button class="primary${S.rolls<3?' go':''}" data-a="roll"${S.rolls>=3?' disabled':''}>🎲 ${S.rolls?'Roll again ('+(3-S.rolls)+' left)':'Roll dice'}</button>`:'';
+  $('acts').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>Net.act({a:b.dataset.a}));
+  // Scorecard: everyone's column; on your turn your empty boxes preview what you'd score.
+  const P=S.players,row=([k,n,h])=>`<tr><td title="${h}">${n}</td>${P.map((q,i)=>{const v=q.card[k];if(v!=null)return `<td class="got${S.last&&S.last.p===i&&S.last.cat===k?' new':''}">${v}</td>`;
+    if(i===S.turn&&mine&&S.rolls){const s=score(k,S.dice);return `<td class="pick${s?'':' zero'}" data-cat="${k}" title="Score ${s} here">${s}</td>`}return '<td></td>'}).join('')}</tr>`;
+  $('sc').innerHTML=`<thead><tr><th>Box</th>${P.map((q,i)=>`<th class="${i===S.turn&&S.phase==='play'?'cur':''}"><i style="background:${q.color}"></i>${esc(q.name.slice(0,9))}${i===me?' (you)':''}${q.bot?' 🤖':''}</th>`).join('')}</tr></thead>
+    ${CATS.slice(0,6).map(row).join('')}<tr class="sum"><td title="Score 63 or more in the top half for a 35 point bonus">Upper bonus</td>${P.map(q=>{const u=upperSum(q.card);return `<td>${u>=63?35:u+'/63'}</td>`}).join('')}</tr>
+    ${CATS.slice(6).map(row).join('')}<tr class="sum"><td title="+100 for each extra Yahtzee">Yahtzee bonus</td>${P.map(q=>`<td>${q.yb||''}</td>`).join('')}</tr>
+    <tr class="total"><td>Total</td>${P.map(q=>`<td>${total(q)}</td>`).join('')}</tr>`;
+  $('sc').querySelectorAll('[data-cat]').forEach(td=>td.onclick=()=>Net.act({a:'take',cat:td.dataset.cat}));
+  Net.sync()}
+Net.init({game:'yahtzee',title:'Yahtzee',min:1,max:6,bots:true,
+  result:s=>s.phase==='over'?(s.players.length>1?s.winners:[]):null,
+  onStart:players=>start(players),onAction,getState:()=>S,
+  onState:s=>{S=s;render()},onResume:s=>{S=s;lastRoll=0;done()}});
+</script></body></html>

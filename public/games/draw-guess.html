@@ -72,16 +72,20 @@ function buildTools(){const t=$('tools');t.innerHTML=PALETTE.map(c=>`<button cla
   t.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{tool.c=b.dataset.c;sync()});t.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{tool.s=+b.dataset.s;sync()});
   $('undo').onclick=()=>{if(!amDrawer())return;mine.pop();redraw();Net.act({a:'undo'})};$('clear').onclick=()=>{if(!amDrawer())return;mine=[];redraw();Net.act({a:'clear'})};
   $('skip').onclick=()=>{if(amDrawer())Net.act({a:'skip'})};sync()}
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&amDrawer()&&!e.target.closest('input,textarea')){e.preventDefault();$('undo').click()}});
 function sync(){document.querySelectorAll('.sw').forEach(b=>b.classList.toggle('on',b.dataset.c===tool.c));document.querySelectorAll('.sz').forEach(b=>b.classList.toggle('on',+b.dataset.s===tool.s))}
 $('guessForm').onsubmit=e=>{e.preventDefault();const v=$('guessIn').value.trim();if(!v)return;$('guessIn').value='';Net.act({a:'guess',text:v.slice(0,40)})};
 // Host logic
 function say(text,cls,color){S.chat.push({text,cls:cls||'',color:color||''});S.chat=S.chat.slice(-60)}
-function start(players,o){S={players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,score:0})),rounds:+o.rounds||2,turnNo:0,used:[],phase:'choose',choices:[],word:'',left:ROUND,strokes:[],chat:[],guessed:[]};shownOver=false;nextTurn()}
+// Custom words from the host: comma or line separated. "Only my words" needs at least 3 of them.
+function parseWords(t){return [...new Set(String(t||'').split(/[,\n]/).map(w=>w.trim().toLowerCase().replace(/[^a-z '\-]/g,'').replace(/\s+/g,' ')).filter(w=>w.length>=2&&w.length<=30))].slice(0,200)}
+function start(players,o){o=o||{};const custom=parseWords(o.words),only=o.only===true&&custom.length>=3;
+  S={players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,score:0})),rounds:+o.rounds||2,wordsList:only?custom:WORDS.concat(custom),opts:{rounds:+o.rounds||2,words:o.words||'',only:o.only===true},turnNo:0,used:[],phase:'choose',choices:[],word:'',left:ROUND,strokes:[],chat:[],guessed:[]};shownOver=false;nextTurn()}
 function nextTurn(){
   clearInterval(timer);clearTimeout(revealT);
   if(S.turnNo>=S.players.length*S.rounds){S.phase='over';return render()}
   // The drawer is handed a word, gets a short countdown to read it, then draws.
-  const pool=WORDS.filter(w=>!S.used.includes(w));S.word=pool[Math.random()*pool.length|0];S.used.push(S.word);
+  const all=S.wordsList&&S.wordsList.length?S.wordsList:WORDS;let pool=all.filter(w=>!S.used.includes(w));if(!pool.length){S.used=[];pool=all}S.word=pool[Math.random()*pool.length|0];S.used.push(S.word);
   S.phase='ready';S.strokes=[];S.guessed=[];S.choices=[];S.left=READY;
   say(S.players[drawerIdx()].name+' is getting ready to draw.','sys');render();clearInterval(timer);timer=setInterval(readyTick,1000);
 }
@@ -96,7 +100,7 @@ function guess(seat,text){
 }
 function onAction(seat,a){
   if(!S||seat<0)return;const d=drawerIdx();
-  if(a.a==='again'&&S.phase==='over'&&Net.isHost)return start(S.players,{rounds:S.rounds});
+  if(a.a==='again'&&S.phase==='over'&&Net.isHost)return start(S.players,S.opts||{rounds:S.rounds});
   if(a.a==='guess'&&S.phase==='draw')return guess(seat,String(a.text||''));
   if(a.a==='guess'){const p=S.players[seat];say(p.name+': '+String(a.text||'').slice(0,40),'',p.color);return render()}
   if(seat!==d)return;
@@ -140,10 +144,12 @@ function render(){sfx();
   Net.sync();
 }
 buildTools();paint([]);
-Net.init({chat:false,game:'draw-guess',title:'Draw & Guess',min:2,max:8,
-  extra:'<label for="rds">Rounds (everyone draws once per round)</label><select id="rds" data-opt="rounds"><option>1</option><option selected>2</option><option>3</option></select>',
+Net.init({chat:false,game:'draw-guess',result:s=>{if(s.phase!=='over')return null;const m=Math.max(...s.players.map(p=>p.score));return s.players.map((p,i)=>p.score===m?i:-1).filter(i=>i>=0)},title:'Draw & Guess',min:2,max:8,
+  extra:`<div class="gs"><h3>Game settings</h3><div class="gsRow"><div><b>Rounds</b><small>Everyone draws once per round</small></div><select data-opt="rounds" aria-label="Rounds"><option>1</option><option selected>2</option><option>3</option></select></div>
+    <div class="gsRow" style="flex-direction:column;align-items:stretch"><div><b>Custom words</b><small>Add your own words, separated by commas (inside jokes welcome)</small></div><textarea data-opt="words" rows="3" maxlength="3000" placeholder="pizza party, grandma's cat, roller coaster" aria-label="Custom words" style="margin-top:8px;width:100%;box-sizing:border-box;background:#120f20;border:1px solid #4a4166;border-radius:10px;padding:9px;color:var(--text);font:inherit;resize:vertical"></textarea></div>
+    <div class="gsRow"><div><b>Only my words</b><small>Use just your custom words (needs at least 3)</small></div><input type="checkbox" class="sw" data-opt="only" aria-label="Only my words"></div></div>`,
   onStart:(players,o)=>start(players,o),onAction,getState:()=>S,
   onState:s=>{S=s;render()},
   onResume:s=>{S=s;shownOver=false;if(S.phase==='draw'){clearInterval(timer);timer=setInterval(tick,1000)}if(S.phase==='ready'){clearInterval(timer);timer=setInterval(readyTick,1000)}if(S.phase==='reveal')revealT=setTimeout(()=>{S.turnNo++;nextTurn()},3000);render()},
-  redact:(s,seat)=>{const d=s.turnNo%s.players.length;if(seat!==d&&s.phase!=='reveal'&&s.phase!=='over'){s.word=mask(s.word);s.choices=[]}return s}});
+  redact:(s,seat)=>{s.wordsList=[];const d=s.turnNo%s.players.length;if(seat!==d&&s.phase!=='reveal'&&s.phase!=='over'){s.word=mask(s.word);s.choices=[]}return s}});
 </script></body></html>

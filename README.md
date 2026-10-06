@@ -15,6 +15,21 @@ Online multiplayer browser games. Players log in with Discord, one person create
 | Darts | 1–4 |
 | World Monopoly | 2–6, bots available |
 | Block Baron | 2–4, bots available |
+| Trivia | 1–12, bots available |
+| Code Words | 4–12 |
+| Chess | 2, bot available |
+| Checkers | 2, bot available |
+| Connect 4 | 2, bot available |
+| Battleship | 2, bot available |
+| Yahtzee | 1–6, bots available |
+| Dots and Boxes | 2–4, bots available |
+| 20 Questions | 2–12, bots available |
+| Knockout | 2–8, bots available |
+| Tanks | 2–4, bots available |
+| Shuffleboard | 1–4, bots available |
+| Mancala | 2, bot available |
+
+The home screen also includes Quick Play matchmaking, a list of joinable public rooms, friends and game invites, weekly and all-time leaderboards, player profiles, and unlockable badges. Players can chat and send emoji reactions from game rooms, while spectators can watch games already in progress.
 
 ## Setup
 
@@ -50,7 +65,7 @@ Open <http://localhost:3000>.
 ## Playing with friends
 
 1. Log in with Discord and pick a game.
-2. Click **Create room**. You get a room code and an invite link.
+2. Click **Create room**, or use **Quick play** to join an available public room automatically. A new room gives you a room code and an invite link.
 3. Friends log in and either type the code into **Join game** on the main menu, or open the invite link.
 4. The room creator (the host, marked 👑) adds bots if they want and clicks **Start game**.
 

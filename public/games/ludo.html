@@ -66,7 +66,7 @@ function buildBoard(){
 function pos(seat,p,k){if(p<0){const[r,c]=BASE[seat];return[r+SPOTS[k][0],c+SPOTS[k][1]]}if(p<=50){const[r,c]=TRACK[(START[seat]+p)%52];return[r+.5,c+.5]}if(p<=55){const[r,c]=HOME[seat][p-51];return[r+.5,c+.5]}return FIN[seat]}
 const absIdx=(seat,p)=>(START[seat]+p)%52;
 function movable(pi){const d=S.dice;return S.tok[pi].map((p,k)=>(p<0?d===6:p+d<=56)?k:-1).filter(k=>k>=0)}
-function start(players){S={players:players.map(p=>({name:p.name,uid:p.uid,bot:p.bot,color:'#8a84a3',seat:-1})),tok:[],turn:0,dice:0,rollN:0,phase:'pick',pickEnd:Date.now()+PICK_MS,sixes:0,msg:'Pick your color.',winner:-1};shownOver=false;
+function start(players,o){o=o||{};S={teams:o.teams===true&&players.length===4,players:players.map(p=>({name:p.name,uid:p.uid,bot:p.bot,color:'#8a84a3',seat:-1})),tok:[],turn:0,dice:0,rollN:0,phase:'pick',pickEnd:Date.now()+PICK_MS,sixes:0,msg:'Pick your color.',winner:-1};shownOver=false;
   if(S.players.every(p=>p.bot))return finishPick();render()}
 // Each player picks a free color (which also picks their corner). Bots take what is left.
 function pick(pi,c){const p=S.players[pi];if(S.phase!=='pick'||!p||p.bot||!(c>=0&&c<4)||S.players.some(q=>q!==p&&q.seat===c))return;
@@ -75,7 +75,7 @@ function finishPick(){const free=shuffle([0,1,2,3].filter(c=>!S.players.some(p=>
   S.players.forEach(p=>{if(p.seat<0){p.seat=free.pop();p.color=SEATC[p.seat]}});
   S.players.sort((a,b)=>a.seat-b.seat);S.tok=S.players.map(()=>[-1,-1,-1,-1]);S.turn=0;begin()}
 setInterval(()=>{if(Net.isHost&&S&&S.phase==='pick'){if(Date.now()>S.pickEnd)finishPick();else render()}},1000);
-function begin(){const p=S.players[S.turn];S.phase='roll';S.msg=p.name+(p.bot?' is rolling…':', roll the dice.');render();if(p.bot){busy=true;setTimeout(()=>{busy=false;roll()},800)}}
+function begin(){if(S.teams&&allHome(S.turn)){S.turn=(S.turn+1)%S.players.length;return begin()}const p=S.players[S.turn];S.phase='roll';S.msg=p.name+(p.bot?' is rolling…':', roll the dice.');render();if(p.bot){busy=true;setTimeout(()=>{busy=false;roll()},800)}}
 function roll(){
   if(S.phase!=='roll'||busy)return;const p=S.players[S.turn];S.dice=1+(Math.random()*6|0);S.rollN++;
   if(S.dice===6&&++S.sixes===3){S.msg=p.name+' rolled three 6s in a row and loses the turn.';return pass()}
@@ -85,19 +85,29 @@ function roll(){
   if(p.bot||m.length===1){busy=true;setTimeout(()=>{busy=false;move(p.bot?botPick(m):m[0])},p.bot?700:450)}
 }
 function pass(){S.phase='wait';S.sixes=0;render();busy=true;setTimeout(()=>{busy=false;S.turn=(S.turn+1)%S.players.length;begin()},1000)}
-function landing(pi,k){const p=S.tok[pi][k],np=p<0?0:p+S.dice,seat=S.players[pi].seat;let caps=[];if(np<=50){const a=absIdx(seat,np);if(!SAFE.includes(a))S.tok.forEach((ts,oi)=>{if(oi!==pi)ts.forEach((q,ok)=>{if(q>=0&&q<=50&&absIdx(S.players[oi].seat,q)===a)caps.push([oi,ok])})})}return{np,caps}}
-function botPick(m){let best=m[0],bs=-1e9;m.forEach(k=>{const p=S.tok[S.turn][k],{np,caps}=landing(S.turn,k);let s=np*.5+caps.length*100+(np===56?80:0)+(p<0?60:0)+(p<=50&&np>50?40:0)+(np<=50&&SAFE.includes(absIdx(S.players[S.turn].seat,np))?20:0);if(s>bs){bs=s;best=k}});return best}
+const team=pi=>S.teams?S.players[pi].seat%2:pi;
+const allHome=pi=>S.tok[pi].every(q=>q===56);
+function landing(pi,k){const p=S.tok[pi][k],np=p<0?0:p+S.dice,seat=S.players[pi].seat;let caps=[];if(np<=50){const a=absIdx(seat,np);if(!SAFE.includes(a))S.tok.forEach((ts,oi)=>{if(oi!==pi&&team(oi)!==team(pi))ts.forEach((q,ok)=>{if(q>=0&&q<=50&&absIdx(S.players[oi].seat,q)===a)caps.push([oi,ok])})})}return{np,caps}}
+function danger(pi,abs){if(SAFE.includes(abs))return 0;let n=0;S.tok.forEach((ts,oi)=>{if(oi===pi||team(oi)===team(pi))return;const os=S.players[oi].seat;
+  ts.forEach(q=>{if(q<0||q>50)return;const d=(abs-absIdx(os,q)+52)%52;if(d>=1&&d<=6&&q+d<=50)n++})});return n}
+function botPick(m){const pi=S.turn,seat=S.players[pi].seat;let best=m[0],bs=-1e9;m.forEach(k=>{const p=S.tok[pi][k],{np,caps}=landing(pi,k);
+  let s=np*.5+caps.length*120+(np===56?90:0)+(p<0?60:0)+(p<=50&&np>50?45:0)+(np<=50&&SAFE.includes(absIdx(seat,np))?25:0);
+  if(np<=50)s-=danger(pi,absIdx(seat,np))*45;if(p>=0&&p<=50&&danger(pi,absIdx(seat,p)))s+=35;
+  if(s>bs){bs=s;best=k}});return best}
+function botPickOld(m){let best=m[0],bs=-1e9;m.forEach(k=>{const p=S.tok[S.turn][k],{np,caps}=landing(S.turn,k);let s=np*.5+caps.length*100+(np===56?80:0)+(p<0?60:0)+(p<=50&&np>50?40:0)+(np<=50&&SAFE.includes(absIdx(S.players[S.turn].seat,np))?20:0);if(s>bs){bs=s;best=k}});return best}
 function move(k){
   if(S.phase!=='move'||busy||!movable(S.turn).includes(k))return;const pi=S.turn,p=S.players[pi],{np,caps}=landing(pi,k);
   S.tok[pi][k]=np;caps.forEach(([oi,ok])=>S.tok[oi][ok]=-1);
   let note='';if(caps.length)note=' Captured '+caps.map(([oi])=>S.players[oi].name).join(', ')+'!';if(np===56)note+=' Token home!';
-  if(S.tok[pi].every(q=>q===56)){S.phase='over';S.winner=pi;S.msg=p.name+' wins! 🎉';return render()}
+  if(allHome(pi)){const mates=S.players.map((_,i)=>i).filter(i=>team(i)===team(pi));
+    if(mates.every(allHome)){S.phase='over';S.winner=pi;S.winners=mates;S.msg=(S.teams?mates.map(i=>S.players[i].name).join(' & ')+' win as a team!':p.name+' wins!')+' 🎉';return render()}
+    S.msg=p.name+' got every token home! Waiting for their teammate.';return pass()}
   if(S.dice===6||caps.length||np===56){S.msg=p.name+' moved.'+note+' Roll again!';S.phase='wait';render();busy=true;setTimeout(()=>{busy=false;if(S.dice!==6)S.sixes=0;begin()},700)}
   else{S.msg=p.name+' moved.'+note;pass()}
 }
 function onAction(seat,a){
   if(!S)return;
-  if(a.a==='again'&&S.phase==='over'&&Net.isHost)return start(S.players);
+  if(a.a==='again'&&S.phase==='over'&&Net.isHost)return start(S.players,{teams:S.teams});
   if(a.a==='pick'&&seat>=0)return pick(seat,a.c);
   if(seat<0||seat!==S.turn||S.players[seat].bot)return;
   if(a.a==='roll')roll();
@@ -128,7 +138,7 @@ function render(){sfx();
   S.tok.forEach((ts,pi)=>ts.forEach((p,k)=>{const[r,c]=pos(S.players[pi].seat,p,k),key=r+','+c;(groups[key]=groups[key]||[]).push({pi,k,r,c})}));
   Object.values(groups).forEach(g=>g.forEach((t,i)=>{const off=g.length>1?(i-(g.length-1)/2)*.28:0,can=t.pi===S.turn&&m.includes(t.k);html+=`<button class="tok${can?' can':''}" data-k="${t.k}" ${can?'':'disabled'} aria-label="${esc(S.players[t.pi].name)} token ${t.k+1}" style="left:${(t.c+off)/15*100}%;top:${(t.r+off*.5)/15*100}%"><span class="pawn">${PAWN(S.players[t.pi].color)}</span></button>`}));
   $('tokens').innerHTML=html;$('tokens').querySelectorAll('.tok.can').forEach(b=>b.onclick=()=>Net.act({a:'move',k:+b.dataset.k}));
-  $('plist').innerHTML=S.players.map((p,i)=>`<div class="p${i===S.turn?' active':''}"><div class="dot" style="background:${p.color}"></div><span>${esc(p.name)}${p.bot?' 🤖':''}${i===me?' (you)':''}</span><small>${S.tok[i].filter(q=>q===56).length}/4 home</small></div>`).join('');
+  $('plist').innerHTML=(S.teams?'<div class="muted" style="font-size:.8rem;margin-bottom:4px">🤝 Teams: Red + Yellow vs Green + Blue</div>':'')+S.players.map((p,i)=>`<div class="p${i===S.turn?' active':''}"><div class="dot" style="background:${p.color}"></div><span>${esc(p.name)}${p.bot?' 🤖':''}${i===me?' (you)':''}${S.teams?' · Team '+(p.seat%2?'B':'A'):''}</span><small>${S.tok[i].filter(q=>q===56).length}/4 home</small></div>`).join('');
   if(S.rollN!==lastRoll){const first=lastRoll===0&&S.rollN>1;lastRoll=S.rollN;if(S.dice)first?die3.set([S.dice]):die3.roll([S.dice])}$('die').style.setProperty('--ring',cur.color)
   $('rollBtn').disabled=!(S.phase==='roll'&&myTurn);$('rollBtn').textContent=myTurn&&S.phase==='roll'?'Roll':me<0?'Watching':myTurn?'Your move':'Waiting…';$('msg').textContent=S.msg;
   if(S.phase==='over'&&!shownOver){shownOver=true;const w=S.players[S.winner];modal(`<h2>${esc(w.name)} wins!</h2><p>All four tokens made it home.</p>${Net.isHost?'<button class="primary wide" id="again">Play again</button>':'<p class="muted">Waiting for the host…</p>'}<a class="ghost wide" href="/">Back to menu</a>`);const ag=$('again');if(ag)ag.onclick=()=>{closeModal();Net.act({a:'again'})}}
@@ -137,8 +147,9 @@ function render(){sfx();
 }
 $('rollBtn').onclick=()=>Net.act({a:'roll'});buildBoard();
 const die3=Dice3D.create(1,{size:72});$('die').textContent='';$('die').append(die3.el);
-Net.init({game:'ludo',title:'Ludo',min:2,max:4,bots:true,colors:SEATC,
-  onStart:players=>start(players),onAction,getState:()=>S,
+Net.init({game:'ludo',result:s=>s.phase==='over'&&s.winner>=0?(s.winners||[s.winner]):null,title:'Ludo',min:2,max:4,bots:true,colors:SEATC,
+  extra:`<div class="gs"><h3>Game mode</h3><div class="gsRow"><div><b>Teams (2 vs 2)</b><small>Needs 4 players or bots. Red + Yellow vs Green + Blue: teammates can't capture each other and win together</small></div><input type="checkbox" class="sw" data-opt="teams" aria-label="Teams"></div></div>`,
+  onStart:(players,o)=>start(players,o),onAction,getState:()=>S,
   onState:s=>{S=s;render()},
   onResume:s=>{S=s;busy=false;if(S.phase==='pick')render();else if(S.phase==='over')render();else if(S.phase==='move'&&S.players[S.turn].bot){render();move(botPick(movable(S.turn)))}else if(S.phase==='move')render();else begin()}});
 </script></body></html>

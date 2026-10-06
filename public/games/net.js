@@ -7,6 +7,7 @@ const Net = (() => {
   let ws = null, me = null, room = null, cfg = null, inGame = false, pendingStart = null, syncTimer = null, lastSync = 0, retry = 0;
   const lobbyOpts = { bots: 0 };
   let code = (new URLSearchParams(location.search).get('room') || '').toUpperCase() || null;
+  let quick = new URLSearchParams(location.search).has('quick'), resultArmed = true, roundNo = 0, friendList = [];
   const N = {};
   Object.defineProperties(N, {
     me: { get: () => me },
@@ -32,7 +33,7 @@ const Net = (() => {
 
   function connect() {
     ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-    ws.onopen = () => { retry = 0; status(''); if (code) send({ t: 'join', code, game: cfg.game }); else showLobby() };
+    ws.onopen = () => { retry = 0; status(''); if (code) send({ t: 'join', code, game: cfg.game }); else if (quick) { overlay('Finding a game…'); send({ t: 'quick', game: cfg.game }) } else showLobby() };
     ws.onmessage = e => { let m; try { m = JSON.parse(e.data) } catch { return } handle(m) };
     ws.onclose = () => { status('Connection lost. Reconnecting…'); setTimeout(connect, Math.min(8000, 600 * 2 ** retry++)) };
   }
@@ -44,6 +45,8 @@ const Net = (() => {
       room = m.room; code = room.code; setUrl(code); header();
       if (was >= 0 && room.members.filter(x => x.online).length > was) SFX.play('join');
       if (!room.started) { inGame = false; showLobby(); return }
+      // Nickname changed mid-game: the host updates the name in the game too.
+      if (N.isHost && inGame) { const s = cfg.getState(); if (s && Array.isArray(s.players)) { let ch = false; s.players.forEach(p => { const m = p && room.members.find(x => x.id === p.uid); if (m && m.name && m.name !== p.name) { p.name = m.name; ch = true } }); if (ch) { cfg.onState(s); N.sync(true) } } }
       if (!inGame) {
         inGame = true; hideLobby(); SFX.play('start');
         if (N.isHost && pendingStart) { const p = pendingStart; pendingStart = null; cfg.onStart(p.players, p.opts); N.sync(true) }
@@ -51,16 +54,54 @@ const Net = (() => {
       }
       return;
     }
-    if (m.t === 'state') { if (m.s) { hideLobby(); cfg.onState(m.s) } return }
+    if (m.t === 'state') { if (m.s) { hideLobby(); cfg.onState(m.s); watchPill() } return }
     if (m.t === 'action') { if (N.isHost) cfg.onAction(N.seatOf(m.uid), m.a, m.uid); return }
     if (m.t === 'resume') { inGame = true; hideLobby(); cfg.onResume(m.state); N.sync(true); return }
     if (m.t === 'chatlog') { chatList = m.list || []; unread = 0; renderChat(); return }
     if (m.t === 'chat') { chatList.push(m.m); if (chatList.length > 60) chatList.shift(); if (cfg.onChat) cfg.onChat(m.m); gotChat(m.m); if (!(me && m.m.id === me.id)) SFX.play('chat'); return }
+    if (m.t === 'quickRoom') { quick = false; if (m.code) { code = m.code; send({ t: 'join', code, game: cfg.game }) } else send({ t: 'create', game: cfg.game, friendsOnly: false }); return }
+    if (m.t === 'invite') { showInvite(m.inv); return }
+    if (m.t === 'progression') {
+      const x=m.match||{},c=m.career||{},delta=Number(x.trophyDelta)||0;
+      toast(`${x.result==='win'?'Victory':'Match complete'} Â· +${x.xp||25} XP Â· ${delta>=0?'+':''}${delta} trophies Â· Level ${c.level||1}`);
+      if(x.result==='win'&&typeof GameFX!=='undefined')GameFX.emit('MATCH_FINISHED',{result:x.result,career:c,reward:x});
+      return;
+    }
+    if (m.t === 'invited') { toast('Invite sent'); return }
+    if (m.t === 'react') { floatReact(m); return }
     if (m.t === 'redirect') { location.href = '/games/' + m.game + '.html?room=' + m.code; return }
     if (m.t === 'error') {
       toast(m.msg); SFX.play('error');
       if (m.code === 'no-room' || m.code === 'full' || m.code === 'friends-only') { code = null; room = null; setUrl(null); showLobby() }
     }
+  }
+
+  // ---- Reactions: tap an emoji and it floats up everyone's screen ----
+  const REACTS = ['😂', '🔥', '😡', '👏', '😮', '❤️', '👍', '🎉'];
+  function floatReact(m) {
+    const el = document.createElement('div'); el.className = 'reactFloat';
+    el.style.left = (12 + Math.random() * 70) + '%';
+    el.innerHTML = '<b>' + m.e + '</b><small>' + esc(m.name || '') + '</small>';
+    document.body.append(el); setTimeout(() => el.remove(), 2600);
+    if (typeof SFX !== 'undefined') SFX.play('pop', { gap: 120 });
+  }
+  // ---- Invites from friends: a card with a Join button, on any game page ----
+  function showInvite(inv) {
+    if (room && room.code === inv.code) return;
+    let box = document.getElementById('invPops'); if (!box) { box = document.createElement('div'); box.id = 'invPops'; document.body.append(box) }
+    const el = document.createElement('div'); el.className = 'invPop';
+    el.innerHTML = avatar(inv) + '<div><b>' + esc(inv.name) + '</b> invited you to play <b>' + esc(GAME_NAMES[inv.game] || inv.game) + '</b></div><a class="primary" href="/games/' + inv.game + '.html?room=' + inv.code + '">Join</a><button class="ghost" aria-label="Dismiss">✕</button>';
+    el.querySelector('button').onclick = () => el.remove(); box.append(el); setTimeout(() => el.remove(), 60e3);
+    if (typeof SFX !== 'undefined') SFX.play('turn');
+  }
+  const GAME_NAMES = { 'world-monopoly': 'World Monopoly', uno: 'Uno', ludo: 'Ludo', blackjack: 'Blackjack', holdem: "Texas Hold'em", minigolf: 'Minigolf', 'three-card': 'Three Card Poker', 'eight-ball': '8 Ball Pool', 'draw-guess': 'Draw & Guess', darts: 'Darts', 'block-baron': 'Block Baron', connect4: 'Connect 4', battleship: 'Battleship', codewords: 'Code Words', yahtzee: 'Yahtzee', trivia: 'Trivia', chess: 'Chess', checkers: 'Checkers', 'dots-boxes': 'Dots and Boxes', 'twenty-questions': '20 Questions', knockout: 'Knockout', tanks: 'Tanks', shuffleboard: 'Shuffleboard', mancala: 'Mancala' };
+  // Spectators see a "Watching" tag in the header.
+  function watchPill() {
+    const bar = document.querySelector('.top .row'); if (!bar) return;
+    let p = document.getElementById('watchPill');
+    const watching = !!(room && room.started && inGame && N.mySeat() < 0);
+    if (watching && !p) { p = document.createElement('span'); p.id = 'watchPill'; p.className = 'watchPill'; p.textContent = '👀 Watching'; p.title = 'You are watching this game'; bar.prepend(p) }
+    if (!watching && p) p.remove();
   }
 
   // ---- Chat: everyone in the room (players and spectators) can talk, in the lobby and during the game ----
@@ -71,7 +112,7 @@ const Net = (() => {
     const inline = cfg.chatEl && document.getElementById(cfg.chatEl);
     const box = inline || document.createElement('div');
     box.classList.add('chatBox'); if (!inline) { box.classList.add('floating'); box.hidden = true }
-    box.innerHTML = '<div class="chatHead"><b>Chat</b>' + (inline ? '' : '<button class="chatX" aria-label="Close chat">✕</button>') + '</div><div class="chatMsgs" aria-live="polite"></div><form class="chatForm"><input maxlength="200" placeholder="Say something…" aria-label="Chat message" autocomplete="off"><button class="primary" aria-label="Send">➤</button></form>';
+    box.innerHTML = '<div class="chatHead"><b>Chat</b>' + (inline ? '' : '<button class="chatX" aria-label="Close chat">✕</button>') + '</div><div class="reacts" role="group" aria-label="Send a reaction">' + REACTS.map(e => '<button type="button" class="nosfx" data-re="' + e + '" aria-label="React ' + e + '">' + e + '</button>').join('') + '</div><div class="chatMsgs" aria-live="polite"></div><form class="chatForm"><input maxlength="200" placeholder="Say something…" aria-label="Chat message" autocomplete="off"><button class="primary" aria-label="Send">➤</button></form>';
     if (!inline) {
       const btn = document.createElement('button'); btn.className = 'chatBtn'; btn.setAttribute('aria-label', 'Open chat'); btn.innerHTML = '💬<span class="chatBadge" hidden></span><span class="chatPeek" hidden></span>';
       btn.onclick = () => setOpen(!chatOpen); document.body.append(btn, box);
@@ -79,6 +120,7 @@ const Net = (() => {
       chatUI = { box, btn, inline: false }; btn.hidden = !room;
       wideMQ.addEventListener('change', placeChat);
     } else chatUI = { box, inline: true };
+    box.querySelectorAll('[data-re]').forEach(b => b.onclick = () => send({ t: 'react', e: b.dataset.re }));
     const form = box.querySelector('form'), input = form.querySelector('input');
     form.onsubmit = e => { e.preventDefault(); N.chat(input.value); input.value = '' };
     input.addEventListener('keydown', e => e.stopPropagation());
@@ -156,6 +198,12 @@ const Net = (() => {
       views['*'] = cfg.redact(JSON.parse(json), -1);
     }
     send({ t: 'state', full: JSON.parse(json), views });
+    // Each finished round is reported once: the result goes from 'not over' to winners (rematches count too).
+    if (cfg.result) {
+      let w = null; try { w = cfg.result(full) } catch { }
+      if (!w) resultArmed = true;
+      else if (resultArmed) { resultArmed = false; roundNo++; const P = full.players || []; send({ t: 'result', round: room.gameNo + ':' + roundNo, players: P.map(p => p && p.uid).filter(Boolean), winners: w.map(i => P[i] && P[i].uid).filter(Boolean) }) }
+    }
   }
   N.toLobby = () => { if (N.isHost && confirm('End this game and send everyone back to the lobby?')) send({ t: 'lobby' }) };
 
@@ -187,6 +235,7 @@ const Net = (() => {
       <div class="row" style="justify-content:center"><button class="secondary" id="nlLink">Copy invite link</button></div>
       <div class="eyebrow" style="margin-top:16px">Players · ${total} of ${cap}</div>
       ${!host && (room.friendsOnly || room.private) ? `<div class="muted" style="text-align:center;font-size:.85rem">${room.private ? '🔒 Private room (link only)' : ''}${room.friendsOnly && room.private ? ' · ' : ''}${room.friendsOnly ? '🔒 Friends only' : ''}</div>` : ''}
+      ${inviteHTML()}
       <div class="members">${room.members.map(x => `<div class="member${x.online ? '' : ' off'}">${avatar(x)}<span>${esc(x.name)}${x.id === me.id ? ' (you)' : ''}</span>${x.id === room.host ? '<b title="Host">👑</b>' : ''}${x.online ? '' : '<small>offline</small>'}${friendBtn(x)}</div>`).join('')}${Array.from({ length: bots }, (_, i) => `<div class="member"><span class="av">🤖</span><span>Bot ${i + 1}</span></div>`).join('')}</div>
       ${host ? `<div class="gs"><h3>Room settings</h3>
         ${gsRow('Maximum players', 'How many players can join the game', `<select id="nlMax">${Array.from({ length: cfg.max - cfg.min + 1 }, (_, i) => cfg.min + i).map(n => `<option value="${n}"${n === cap ? ' selected' : ''}>${n}</option>`).join('')}</select>`)}
@@ -202,6 +251,7 @@ const Net = (() => {
     document.getElementById('nlLeave').onclick = () => { send({ t: 'leave' }); room = null; code = null; setUrl(null); header(); showLobby() };
     el.querySelectorAll('[data-opt]').forEach(i => { const k = i.dataset.opt; if (lobbyOpts[k] !== undefined) { if (i.type === 'checkbox') i.checked = lobbyOpts[k]; else i.value = lobbyOpts[k] } i.onchange = () => lobbyOpts[k] = i.type === 'checkbox' ? i.checked : i.value });
     el.querySelectorAll('[data-friend]').forEach(b => b.onclick = () => addFriend(b.dataset.friend));
+    el.querySelectorAll('[data-inv]').forEach(b => b.onclick = () => { send({ t: 'invite', to: b.dataset.inv }); b.disabled = true; b.textContent = 'Invited ✓' });
     if (!friendState) loadFriends();
     if (!host) return;
     const pv = document.getElementById('nlPriv'); if (pv) pv.onchange = () => send({ t: 'settings', friendsOnly: pv.checked });
@@ -219,6 +269,14 @@ const Net = (() => {
     };
   }
 
+  // Online friends who aren't in the room yet get an Invite button in the lobby.
+  function inviteHTML() {
+    // Online friends first; friends on the home page get the invite there too.
+    const list = friendList.filter(f => !(room && room.members.some(m => m.id === f.id))).sort((a, b) => b.online - a.online).slice(0, 8);
+    if (!list.length) return '';
+    return `<div class="invList"><div class="eyebrow">Invite friends</div>${list.map(f => `<div class="invRow">${avatar(f)}<span>${esc(f.name)}<small class="invSt">${f.online ? ' · in a game' : ''}</small></span><button class="secondary" data-inv="${esc(f.id)}">Invite</button></div>`).join('')}</div>`;
+  }
+  setInterval(() => { if (room && !room.started && document.getElementById('netLobby') && !document.hidden) loadFriends() }, 10000);
   // Friend buttons next to other players in the lobby
   let friendState = null;
   function friendBtn(x) {
@@ -231,6 +289,7 @@ const Net = (() => {
     try {
       const f = await fetch('/api/friends').then(r => r.json());
       friendState = { friends: new Set(f.friends.map(x => x.id)), incoming: new Set(f.incoming.map(x => x.id)), outgoing: new Set(f.outgoing.map(x => x.id)) };
+      friendList = f.friends || [];
       if (room && !room.started) showLobby();
     } catch { }
   }
@@ -247,7 +306,7 @@ const Net = (() => {
     const brand = document.querySelector('.top .brand');
     if (brand && !brand.querySelector('.home')) brand.insertAdjacentHTML('afterbegin', '<a class="home" href="/" title="Game Night Arcade home"><img src="/logo.svg" alt="Game Night Arcade"></a>');
     if (chatUI && !chatUI.inline && !room) chatOpen = false;
-    placeChat();
+    placeChat(); watchPill();
     const bar = document.querySelector('.top .row');
     if (!bar || !me) return;
     if (!document.getElementById('sfxBtn')) {

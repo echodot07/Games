@@ -103,6 +103,16 @@
 .f-jp{background:radial-gradient(circle,#bc002d 0 27%,#fff 29%)}
 .f-es{background:linear-gradient(#aa151b 25%,#f1bf00 0 75%,#aa151b 0)}
 .f-ca{background:linear-gradient(90deg,#d80621 27%,#fff 0 73%,#d80621 0)}.f-ca::after{content:"✦";position:absolute;inset:0;display:grid;place-items:center;color:#d80621;font-size:.62em}
+.f-in{background:linear-gradient(#ff9933 33.3%,#fff 0 66.6%,#138808 0)}.f-in::after{content:"☸";position:absolute;inset:0;display:grid;place-items:center;color:#000080;font-size:.55em}
+.f-th{background:linear-gradient(#a51931 16.6%,#f4f5f8 0 33.3%,#2d2a4a 0 66.6%,#f4f5f8 0 83.3%,#a51931 0)}
+.f-kr{background:#fff}.f-kr::after{content:"";position:absolute;left:34%;top:22%;width:32%;height:56%;border-radius:50%;background:linear-gradient(#cd2e3a 50%,#0047a0 0)}
+.f-ae{background:linear-gradient(90deg,#ff0000 26%,transparent 0),linear-gradient(#00732f 33.3%,#fff 0 66.6%,#000 0)}
+.f-nl{background:linear-gradient(#ae1c28 33.3%,#fff 0 66.6%,#21468b 0)}
+.f-gr{background:linear-gradient(#0d5eaf,#0d5eaf) 0 0/40% 56% no-repeat,repeating-linear-gradient(#0d5eaf 0 11.1%,#fff 0 22.2%)}.f-gr::after{content:"+";position:absolute;left:4%;top:-14%;color:#fff;font-weight:900;font-size:.62em}
+.f-pt{background:linear-gradient(90deg,#006600 40%,#ff0000 0)}.f-pt::after{content:"";position:absolute;left:28%;top:28%;width:24%;height:44%;border-radius:50%;background:#ffcc00;box-shadow:0 0 0 1px #0004}
+.f-moon,.f-mars,.f-ven,.f-jup,.f-sat,.f-nep{background:radial-gradient(circle at 30% 30%,#2a2c5a,#0b0c22)}
+.f-moon::after,.f-mars::after,.f-ven::after,.f-jup::after,.f-sat::after,.f-nep::after{position:absolute;inset:0;display:grid;place-items:center;font-size:.72em}
+.f-moon::after{content:"🌙"}.f-mars::after{content:"🔴"}.f-ven::after{content:"🌕"}.f-jup::after{content:"🟠"}.f-sat::after{content:"🪐"}.f-nep::after{content:"🔵"}
 .f-us{background:linear-gradient(#3c3b6e,#3c3b6e) 0 0/42% 54% no-repeat,repeating-linear-gradient(#b22234 0 7.7%,#fff 0 15.4%)}
 .center{background:radial-gradient(circle at 50% 35%,#2b2450,#17132a 75%);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:clamp(8px,2vw,24px);text-align:center;min-width:0;min-height:0;overflow:auto}
 .center h1{margin:0;font-size:clamp(1.3rem,3.6vw,2.6rem);letter-spacing:-.06em;line-height:1}.center h1 span{color:var(--accent)}
@@ -236,12 +246,18 @@ const CLASSIC=[{n:'GO',t:'go',ic:'➡️'},{n:'Salvador',g:0,p:60,r:R60a},{n:'Tr
  {n:'Go to Jail',t:'gojail',ic:'👮'},{n:'Liverpool',g:6,p:300,r:R300},{n:'Manchester',g:6,p:300,r:R300},{n:'Treasure',t:'chest',ic:'🎁'},{n:'London',g:6,p:320,r:R320},{n:'JFK Airport',t:'air',p:200,ic:'✈️'},{n:'Surprise',t:'chance',ic:'❓'},{n:'San Francisco',g:7,p:350,r:[35,175,500,1100,1300,1500]},{n:'Luxury Tax',t:'tax',v:100,ic:'💎'},{n:'New York',g:7,p:400,r:[50,200,600,1400,1700,2000]}];
 const PALETTE=['#9a5b34','#4fb3e8','#d94f9c','#f28c28','#e5484d','#d9ad00','#2fb36b','#2f5fe0','#14b8a6','#8b5cf6','#84cc16'];
 const AIRPORTS=['TLV Airport','MUC Airport','CDG Airport','JFK Airport'];
-const C={br:['Brazil',['Salvador','Rio']],il:['Israel',['Tel Aviv','Haifa','Jerusalem']],it:['Italy',['Venice','Milan','Rome']],de:['Germany',['Frankfurt','Munich','Berlin']],cn:['China',['Shenzhen','Beijing','Shanghai']],fr:['France',['Lyon','Toulouse','Paris']],gb:['UK',['Liverpool','Manchester','London']],us:['USA',['San Francisco','New York']],jp:['Japan',['Osaka','Kyoto','Tokyo']],es:['Spain',['Seville','Barcelona','Madrid']],ca:['Canada',['Montreal','Vancouver','Toronto']]};
+const C={br:['Brazil',['Salvador','Rio']],il:['Israel',['Tel Aviv','Haifa','Jerusalem']],it:['Italy',['Venice','Milan','Rome']],de:['Germany',['Frankfurt','Munich','Berlin']],cn:['China',['Shenzhen','Beijing','Shanghai']],fr:['France',['Lyon','Toulouse','Paris']],gb:['UK',['Liverpool','Manchester','London']],us:['USA',['San Francisco','New York']],jp:['Japan',['Osaka','Kyoto','Tokyo']],es:['Spain',['Seville','Barcelona','Madrid']],ca:['Canada',['Montreal','Vancouver','Toronto']],
+  in:['India',['Bangalore','Delhi','Mumbai']],th:['Thailand',['Chiang Mai','Phuket','Bangkok']],kr:['South Korea',['Daegu','Busan','Seoul']],ae:['UAE',['Sharjah','Abu Dhabi','Dubai']],
+  nl:['Netherlands',['Utrecht','Rotterdam','Amsterdam']],gr:['Greece',['Crete','Thessaloniki','Athens']],pt:['Portugal',['Faro','Porto','Lisbon']],
+  moon:['Moon',['Crater Bay','Lunar Base','Tranquility']],mars:['Mars',['Red Dunes','Olympus','Mars City']],ven:['Venus',['Cloud Port','Maxwell','Aphrodite']],jup:['Jupiter',['Io','Europa','Great Spot']],sat:['Saturn',['Titan','Enceladus','Ring City']],nep:['Neptune',['Triton','Blue Deep','Neptune Prime']]};
 // Side strings list the spaces between corners: P city, ? Surprise, ! Treasure, $ tax, A airport, U utility, L Lucky.
 const MAPS={
   small:{name:'Small',desc:'24 spaces, quick game',countries:[['br'],['it'],['fr',['Lyon','Paris']],['jp'],['us']],sides:['P?PAP','PUP!P','P?PAP','P$P!P']},
   big:{name:'Big',desc:'40 spaces, the classic board',classic:true},
   huge:{name:'Very big',desc:'56 spaces, long game',countries:[['br'],['il'],['it'],['de'],['jp'],['es'],['cn'],['fr'],['ca'],['gb'],['us']],sides:['P!P$AP?PPUP!P','PP?PAP!PP$P?P','P?PPAP!PUP?PP','PP!PAP?PP$P!P']},
+  asia:{name:'Asia',desc:'40 spaces across Asia, with a few 🍀 Lucky tiles',countries:[['in'],['th'],['kr'],['cn'],['ae'],['jp']],sides:['P!PAP?P$P','PUP!AP?PL','P?PAP!PUP','P!PAP?$PL']},
+  europe:{name:'Europe',desc:'40 spaces and 24 cities across Europe',countries:[['pt'],['gr'],['es'],['it'],['nl'],['de'],['fr'],['gb']],sides:['PP!PAP$PP','PUPPAP!PP','PP?PAPUPP','P$PPAPP?P']},
+  space:{name:'Space',desc:'Buy the solar system: planets, moons and rocket launchpads',countries:[['moon'],['mars'],['ven'],['jup'],['sat'],['nep']],sides:['P!PAP?P$P','PUP!AP?PL','P?PAP!PUP','P!PAP?$PL'],air:['Moon Rocket','Mars Rocket','Saturn Rocket','Star Rocket'],airIc:'🚀'},
   lucky:{name:'Lucky',desc:'40 spaces with 🍀 Lucky tiles: free property, jackpots and bad luck',countries:[['br'],['il'],['it'],['de'],['cn'],['fr'],['gb'],['us']],sides:['PLP$APLPP','PUPPAPLPP','PLPPAPPUP','PPLPALP$P']},
 };
 function rentsFor(p){const r=Math.max(2,Math.round(p*p/4000+p/40)),r5=x=>Math.round(x/5)*5,h1=r*5,h2=h1*3,h3=r5(h2*2.6),h4=r5(h3*1.25);return[r,h1,h2,h3,h4,r5(h4*1.2)]}
@@ -254,7 +270,7 @@ function buildMap(key){
   const B=[];let ci=0,ai=0,ui=0,ti=0;
   m.sides.forEach((side,si)=>{B.push(corners[si]);for(const ch of side)B.push(
     ch==='P'?cities[ci++]:ch==='?'?{n:'Surprise',t:'chance',ic:'❓'}:ch==='!'?{n:'Treasure',t:'chest',ic:'🎁'}:ch==='$'?(ti++%2?{n:'Luxury Tax',t:'tax',v:100,ic:'💎'}:{n:'Income Tax',t:'tax',v:200,ic:'💸'}):
-    ch==='A'?{n:AIRPORTS[ai++%4],t:'air',p:200,ic:'✈️'}:ch==='U'?(ui++%2?{n:'Water Co.',t:'util',p:150,ic:'💧'}:{n:'Electric Co.',t:'util',p:150,ic:'⚡'}):{n:'Lucky',t:'lucky',ic:'🍀'})});
+    ch==='A'?{n:(m.air||AIRPORTS)[ai++%4],t:'air',p:200,ic:m.airIc||'✈️'}:ch==='U'?(ui++%2?{n:'Water Co.',t:'util',p:150,ic:'💧'}:{n:'Electric Co.',t:'util',p:150,ic:'⚡'}):{n:'Lucky',t:'lucky',ic:'🍀'})});
   const props=B.filter(s=>s.t==='prop');
   props.forEach((s,k)=>{s.p=k===props.length-1?400:Math.round((60+300*k/(props.length-1))/10)*10;s.r=rentsFor(s.p)});
   groups.forEach((g,i)=>{const top=Math.max(...props.filter(s=>s.g===i).map(s=>s.p));g.h=top<=120?50:top<=200?100:top<=280?150:200});
@@ -291,12 +307,12 @@ function netWorth(pi){const q=G.players[pi];if(q.out)return 0;return q.cash+owne
 function sampleWorth(){const s=ST();s.hist.push(G.players.map((q,i)=>netWorth(i)));if(s.hist.length>320)s.hist=s.hist.filter((_,k)=>k%2===0||k===s.hist.length-1)}
 const DEF_RULES={double:true,vacation:true,auction:true,jailRent:false,mortgage:true,even:true};
 const RL=()=>(G&&G.rules)||DEF_RULES;
-function start(players,o){o=o||{};const map=MAPS[o.map]?o.map:'big';useMap(map);
+function start(players,o){o=o||{};const turnSec=[60,90,120].includes(+o.turn)?+o.turn:0;const map=MAPS[o.map]?o.map:'big';useMap(map);
   const rules={double:o.r_double!==false,vacation:o.r_vac!==false,auction:o.r_auction!==false,jailRent:o.r_jail===true,mortgage:o.r_mort!==false,even:o.r_even!==false},cash0=Math.max(100,Math.min(20000,+o.cash||1500));
   if(o.shuffle===true)players=shuffle([...players]);
   G={map,opts:o,rules,cash0,players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,bot:p.bot,cash:cash0,pos:0,jail:0,cards:0,out:false,dbl:0})),props:{},turn:0,phase:'roll',dice:[1,1],rollN:0,doubles:false,log:[],chance:shuffle([...CH.keys()]),chest:shuffle([...TR.keys()]),card:null,creditor:null,msg:'',auction:null,trade:null,asked:[],winner:-1,pot:0};ST();sampleWorth();shownOver=false;log('Game started on the '+MAPS[map].name+' map. Everyone has '+$$(cash0)+'.'+(o.shuffle===true?' Turn order was shuffled.':''));G.msg=cur().name+', roll the dice.';
   // Colors: a fresh game asks everyone; "play again" keeps the colors already picked.
-  G.players.forEach((q,i)=>{q.picked=!!players[i].keep||!!q.bot;if(!q.picked)q.color='#8a84a3'});
+  G.players.forEach((q,i)=>{q.picked=!!players[i].keep||!!q.bot;if(!q.picked)q.color='#8a84a3'});G.turnSec=turnSec;G.turnAt=Date.now();
   if(G.players.some(q=>!q.picked)){G.phase='colors';G.pickEnd=Date.now()+PICK_SEC*1000;G.msg='Pick your color.';G.players.forEach(q=>{if(q.bot)q.picked=false});return render()}
   done()}
 // Before the first roll every player picks a color. Bots take what's left; the host can start early.
@@ -305,7 +321,17 @@ function pickColor(seat,c){const p=G.players[seat];if(G.phase!=='colors'||!p||p.
   p.color=c;p.picked=true;if(G.players.every(q=>q.bot||q.picked))return finishColors();render()}
 function finishColors(){if(G.phase!=='colors')return;const free=PCOLORS.map(x=>x[0]).filter(c=>!G.players.some(q=>q.picked&&q.color===c));
   G.players.forEach(q=>{if(!q.picked){q.color=free.shift()||q.color;q.picked=true}});
-  G.phase='roll';G.msg=cur().name+', roll the dice.';log('Everyone has a color. '+cur().name+' goes first.');done()}
+  G.phase='roll';G.turnAt=Date.now();G.msg=cur().name+', roll the dice.';log('Everyone has a color. '+cur().name+' goes first.');done()}
+// Turn timer: when a player runs out of time the game plays their turn for them (roll, auction, end).
+setInterval(()=>{if(!Net.isHost||!G||!G.turnSec||!G.turnAt||busy||G.auction||tradeBlocks()||G.phase==='over'||G.phase==='colors')return;const p=cur();if(p.bot)return;
+  const left=Math.ceil((G.turnAt+G.turnSec*1000-Date.now())/1000);
+  if(left>0){if(left!==G.tLeft){G.tLeft=left;render()}return}
+  G.tLeft=0;if(!G.timedOut){G.timedOut=true;log('⏰ '+p.name+' ran out of time.')}
+  if(G.phase==='roll'){if(p.jail&&p.cards)return useCard();return roll()}
+  if(G.phase==='buy')return startAuction();
+  if(G.phase==='pick')return teleport(botPick(G.turn));
+  if(G.phase==='end')return endTurn();
+  if(G.phase==='debt'){botRaise(G.turn);if(p.cash>=0)return finishMove();return bankrupt()}},1000);
 setInterval(()=>{if(Net.isHost&&G&&G.phase==='colors'){if(Date.now()>G.pickEnd)finishColors();else render()}},1000);
 function done(){render();scheduleBot()}
 function roll(){
@@ -373,7 +399,7 @@ function teleport(i){if(G.phase!=='pick'||!(i>=0&&i<N))return;const p=cur();G.tp
 function botPick(pi){const p=G.players[pi],opts=B.map((s,i)=>buyable(i)&&!G.props[i]&&s.p<=p.cash-100?i:-1).filter(i=>i>=0).sort((a,b)=>botValue(pi,b)-botValue(pi,a));
   if(opts.length)return opts[0];const v=B.findIndex(s=>s.t==='free');if(RL().vacation&&G.pot>=100&&v>=0)return v;return 0}
 function buy(){const p=cur(),i=p.pos;if(G.phase!=='buy'||p.cash<B[i].p)return;pay(G.turn,B[i].p,null,B[i].n);G.props[i]={o:G.turn,h:0,m:false};finishMove()}
-function endTurn(){if(G.phase!=='end')return;ST().turns++;sampleWorth();G.doubles=false;G.card=null;G.asked=[];cur().dbl=0;let i=G.turn;do i=(i+1)%G.players.length;while(G.players[i].out);G.turn=i;G.phase='roll';const p=cur();G.msg=p.jail?p.name+' is in jail: pay $50, use a card, or roll for doubles (try '+p.jail+' of 3).':p.name+', roll the dice.';done()}
+function endTurn(){if(G.phase!=='end')return;ST().turns++;sampleWorth();G.doubles=false;G.card=null;G.asked=[];cur().dbl=0;let i=G.turn;do i=(i+1)%G.players.length;while(G.players[i].out);G.turn=i;G.turnAt=Date.now();G.timedOut=false;G.phase='roll';const p=cur();G.msg=p.jail?p.name+' is in jail: pay $50, use a card, or roll for doubles (try '+p.jail+' of 3).':p.name+', roll the dice.';done()}
 function payJail(){const p=cur();if(G.phase!=='roll'||!p.jail||p.cash<50)return;fee(G.turn,50,'bail');p.jail=0;G.msg=p.name+' paid bail. Roll the dice.';done()}
 function useCard(){const p=cur();if(G.phase!=='roll'||!p.jail||!p.cards)return;p.cards--;p.jail=0;log(p.name+' used a get out of jail free card.');G.msg=p.name+' is free. Roll the dice.';done()}
 function bankrupt(){
@@ -460,7 +486,7 @@ function onAction(seat,a){
   const i=+a.i;
   switch(a.a){
     case 'roll':return roll();case 'bail':return payJail();case 'card':return useCard();case 'buy':return buy();case 'tp':return teleport(i);case 'auction':return startAuction();
-    case 'end':return endTurn();case 'cont':if(G.phase==='debt'&&cur().cash>=0)finishMove();return;case 'bankrupt':if(G.phase==='debt')bankrupt();return;
+    case 'end':return endTurn();case 'autoraise':if(G.phase==='debt'){const before=cur().cash;botRaise(seat);log(cur().name+' raised '+$$(cur().cash-before)+' by selling and mortgaging.');G.msg=cur().cash>=0?cur().name+' has cleared the debt and can continue.':cur().name+' is still '+$$(-cur().cash)+' short. Trade, or declare bankruptcy.';return render()}return;case 'cont':if(G.phase==='debt'&&cur().cash>=0)finishMove();return;case 'bankrupt':if(G.phase==='debt')bankrupt();return;
     case 'build':if(canBuild(seat,i))doBuild(i);break;case 'sell':if(canSell(seat,i))doSell(i);break;case 'mort':if(canMort(seat,i))doMort(i);break;case 'unmort':if(canUnmort(seat,i))doUnmort(i);break;
     default:return}
   if(G.phase==='debt'&&cur().cash>=0)G.msg=cur().name+' has cleared the debt and can continue.';render();
@@ -535,7 +561,7 @@ function render(){
     if(G.phase==='roll'){if(p.jail){btn('bail','💵 Pay $50 bail','secondary',p.cash<50);if(p.cards)btn('card','🎟️ Use jail card','secondary');btn('roll','🎲 Roll for doubles','primary go')}else btn('roll','🎲 Roll dice','primary go');btn('manage','🏗️ Build & manage','ghost')}
     if(G.phase==='buy'){const s=B[p.pos];btn('buy','🏠 Buy for '+$$(s.p),'primary go',p.cash<s.p);btn('auction',RL().auction?'🔨 Auction':'Skip','secondary');btn('manage','🏗️ Build & manage','ghost')}
     if(G.phase==='end'){btn('end','✅ End turn','primary go');btn('manage','🏗️ Build & manage','ghost')}
-    if(G.phase==='debt'){btn('cont','Continue','primary',p.cash<0);btn('manage','🏗️ Build & manage','secondary');btn('bankrupt','Declare bankruptcy','danger')}
+    if(G.phase==='debt'){btn('cont','Continue','primary',p.cash<0);btn('autoraise','💸 Raise cash for me','secondary');btn('manage','🏗️ Build & manage','ghost');btn('bankrupt','Declare bankruptcy','danger')}
   }
   
   let extra='';
@@ -548,7 +574,7 @@ function render(){
       <p class="muted" style="text-align:center;font-size:.8rem;margin:10px 0 0">The game starts when everyone has picked, or in ${left}s. Bots take the colors left over.</p>
       ${Net.isHost?'<div class="row" style="justify-content:center;margin-top:8px"><button class="secondary" data-a="cstart">Start now</button></div>':''}</div>`}
   if(G.phase==='over')acts+='<button class="primary" data-a="results">🏆 View results</button>';
-  const turnTxt=G.phase==='over'||G.phase==='colors'?'':mine?'Your turn':p.name+'’s turn';
+  const turnTxt=G.phase==='over'||G.phase==='colors'?'':(mine?'Your turn':p.name+'’s turn')+(G.turnSec&&!p.bot&&G.tLeft>0?' · ⏱ '+G.tLeft+'s':'');
   $('tiles').innerHTML=html;placeTokens();html=`${RL().vacation?'':'<!--'}<div class="potbar" title="Taxes, fines and fees collect here. Land on Vacation to win it all.">🏖️ Vacation pot <b>${$$(G.pot||0)}</b></div>${RL().vacation?'':'-->'}${G.card?`<div class="cardbox${G.card.k==='lucky'||G.card.k==='pot'?' lucky':''}">${G.card.k==='chance'?'❓ Surprise':G.card.k==='chest'?'🎁 Treasure':G.card.k==='pot'?'🏖️ Jackpot':'🍀 Lucky'}: ${esc(G.card.x)}</div>`:''}${turnTxt?`<div class="turnbar${mine?' mine':''}">${esc(turnTxt)}</div>`:''}${picking?'<div class="pickbar">✈️ Click any space on the board to teleport there</div>':''}<div class="cmsg" style="color:${p.color}">${esc(G.msg)}</div>${extra}<div class="acts">${acts}</div><div class="log">${G.log.slice(0,4).map(l=>`<div>${esc(l)}</div>`).join('')}</div>`;
   $('cInfo').innerHTML=html;
   if(G.rollN!==lastRoll){const first=lastRoll===0&&G.rollN>1;lastRoll=G.rollN;if(G.rollN){if(first)dice3.set(G.dice);else{dice3.roll(G.dice);diceShow(G.dice)}}}
@@ -726,6 +752,7 @@ function settingsHTML(){
     <button type="button" class="ghost wide" id="wmBrowse" style="margin:0 0 10px">Browse maps</button><div class="mapGrid" id="mapGrid" hidden>${Object.entries(MAPS).map(([k,m])=>`<button type="button" class="mapCard" data-map="${k}">${mapPreview(k)}<b>${m.name}</b><small>${m.desc}</small></button>`).join('')}</div></div>
   <div class="gs"><h3>Gameplay rules</h3>${RULE_OPTS.map(([k,t,d,on])=>row(t,d,`<input type="checkbox" class="sw" data-opt="${k}" aria-label="${t}"${on?' checked':''}>`)).join('')}
     ${row('Starting cash','Adjust how much money players start the game with',`<select data-opt="cash" aria-label="Starting cash">${[500,1000,1500,2000,2500,3000,5000].map(v=>`<option value="${v}"${v===1500?' selected':''}>$${v.toLocaleString()}</option>`).join('')}</select>`)}
+    ${row('Turn timer','When time runs out, the game rolls, auctions or ends the turn for that player',`<select data-opt="turn" aria-label="Turn timer"><option value="0">Off</option>${[60,90,120].map(v=>`<option value="${v}">${v} seconds</option>`).join('')}</select>`)}
     ${row('Randomize player order','Randomly reorder players at the beginning of the game','<input type="checkbox" class="sw" data-opt="shuffle" aria-label="Randomize player order">')}</div>`}
 let mapsOpen=false;
 function bindSettings(el){const sel=el.querySelector('#wmMap'),grid=el.querySelector('#mapGrid');if(!sel)return;const br=el.querySelector('#wmBrowse');grid.hidden=!mapsOpen;br.textContent=mapsOpen?'Hide maps':'Browse maps';
@@ -733,7 +760,7 @@ function bindSettings(el){const sel=el.querySelector('#wmMap'),grid=el.querySele
   br.onclick=()=>{mapsOpen=!mapsOpen;grid.hidden=!mapsOpen;br.textContent=mapsOpen?'Hide maps':'Browse maps'};
   grid.querySelectorAll('.mapCard').forEach(c=>c.onclick=()=>{sel.value=c.dataset.map;sel.onchange&&sel.onchange();mark()});
   const old=sel.onchange;sel.onchange=()=>{old&&old();mark()}}
-Net.init({game:'world-monopoly',title:'World Monopoly',min:2,max:6,bots:true,
+Net.init({game:'world-monopoly',result:s=>s.phase==='over'&&s.winner>=0?[s.winner]:null,title:'World Monopoly',min:2,max:6,bots:true,
   extra:settingsHTML(),onLobby:bindSettings,chatEl:'chatBox',
   onChat:()=>{if(Net.isHost&&G&&G.phase!=='over'){ST().chat++}},
   onStart:(players,o)=>start(players,o),onAction,getState:()=>G,

@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict');
+const test=require('node:test');
+const R=require('../public/games/mancala-rules.js');
+const game=(pits,turn=0)=>({pits,turn,phase:'play',locked:false,score:[0,0]});
+const initial=()=>{const p=Array(14).fill(4);p[6]=p[13]=0;return p};
+test('sows sequentially and skips the opponent store',()=>{const p=initial();p[5]=10;const m=R.plan(game(p),0,5,'move');assert.deepEqual(m.drops.map(d=>d.to),[6,7,8,9,10,11,12,0,1,2]);assert.equal(m.drops.some(d=>d.to===13),false);assert.equal(m.after.reduce((a,b)=>a+b,0),54)});
+test('grants an extra turn in own store',()=>{const p=Array(14).fill(0);p[5]=1;p[7]=1;const m=R.plan(game(p),0,5,'extra');assert.equal(m.extraTurn,true);assert.equal(R.finish(game(p),m).turn,0)});
+test('captures landing and opposite stones',()=>{const p=Array(14).fill(0);p[2]=1;p[9]=4;p[7]=1;const m=R.plan(game(p),0,2,'capture');assert.deepEqual(m.capture,{type:'CAPTURE',landingPit:3,oppositePit:9,to:6,count:5});assert.equal(m.after[6],5);assert.equal(m.after[3],0);assert.equal(m.after[9],0)});
+test('plans visible collection, then declares winner',()=>{const p=Array(14).fill(0);p[5]=1;p[7]=3;p[13]=2;const move=R.plan(game(p),0,5,'end');assert.equal(move.gameOver,true);assert.deepEqual(move.collection,[{type:'COLLECT_PIT',seat:1,from:7,to:13,count:3}]);const done=R.finish(game(p),move);assert.equal(done.phase,'over');assert.deepEqual(done.pits,[0,0,0,0,0,0,1,0,0,0,0,0,0,5]);assert.deepEqual(done.winners,[1])});
+test('rejects invalid moves',()=>{const p=initial();p[0]=0;assert.equal(R.plan(game(p),0,0,'empty'),null);assert.equal(R.plan(game(p),1,7,'turn'),null);assert.equal(R.plan({...game(p),locked:true},0,1,'locked'),null)});

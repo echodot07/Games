@@ -81,6 +81,11 @@ main.wrap{padding-top:10px;padding-bottom:8px}
 .pb.allin{background:linear-gradient(#ffcf4d,#f09a10);color:#2a1300}
 .slider{display:flex;align-items:center;gap:10px;justify-content:center}.slider input{width:min(420px,60vw);accent-color:#3fe07a}
 .wait{color:#c9b3f2;font-weight:700;text-align:center}
+.pill.odds{background:linear-gradient(90deg,#1f6d43,#12071f);border-color:#2fb36b}.pill.odds b{color:#8ff0b0}
+.histBtn{cursor:pointer;color:#e9dcff}.histBtn:hover{border-color:#ffe27a}
+.histM{width:min(100%,620px)}.hh{background:#12071f;border:1px solid #4b2477;border-radius:12px;padding:10px;margin:8px 0}.hhTop{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}.hhTop span{color:#ffe27a;font-weight:800;font-size:.85rem}
+.hhBoard{margin:6px 0;font-size:.9rem}.hhP{display:flex;flex-direction:column;gap:3px;font-size:.88rem}.hhP .won{color:#8ff0b0;font-weight:800}
+.hcard{display:inline-block;background:#fff;color:#111;border-radius:5px;padding:1px 5px;margin:0 2px;font-weight:900;font-size:.85rem}.hcard.red{color:#d12}
 .log{max-height:110px;overflow:auto;font-size:.8rem;color:#b9a6da;background:#12071f;border-radius:10px;padding:8px 10px}.log div{padding:2px 0;border-top:1px solid #ffffff0c}.log div:first-child{border:0}
 </style></head><body>
 <header class="top"><div class="brand"><i>♠</i> Hold'em</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
@@ -186,7 +191,10 @@ function showdown(){
   [...wins].forEach(p=>log(p.name+' wins '+money(p.won)+' with '+handName(ranks.get(p)).toLowerCase()+'.'));
   finishHand();
 }
-function finishHand(){G.phase='showdown';G.turn=-1;G.msg='Next hand starts in a few seconds…';render();clearTimeout(stepT);stepT=setTimeout(newHand,6500)}
+function finishHand(){
+  const shown=G.players.map((p,i)=>({name:p.name,cards:p.show&&p.hole&&p.hole[0]?p.hole:null,won:p.won,folded:p.folded&&!p.out,i})).filter(x=>!G.players[x.i].out||x.won);
+  G.history=[{hand:G.hand,board:G.board.slice(),banner:G.banner,players:shown}].concat(G.history||[]).slice(0,10);
+  G.phase='showdown';G.turn=-1;G.msg='Next hand starts in a few seconds…';render();clearTimeout(stepT);stepT=setTimeout(newHand,6500)}
 // Bots
 function preStrength(h){const v=h.map(V).sort((a,b)=>b-a),pair=v[0]===v[1],gap=v[0]-v[1];let s=pair?.52+v[0]/29:(v[0]+v[1])/30;if(h[0].s===h[1].s)s+=.06;if(!pair&&gap===1)s+=.04;if(!pair&&gap>=4)s-=.08;return Math.max(0,Math.min(1,s))}
 function postStrength(p){const r=best([...p.hole,...G.board]);let s=[.15,.4,.62,.74,.8,.84,.92,.97,1][r[0]];
@@ -216,6 +224,11 @@ function onAction(seat,a){
   if(seat<0||seat!==G.turn||G.players[seat].bot)return;
   if(['fold','check','call','raise','allin'].includes(a.a))act(seat,a.a,a.to);
 }
+// Hand history window
+function showHistory(){const H=G.history||[],c=x=>x?`<span class="hcard${x.s==='♥'||x.s==='♦'?' red':''}">${RANKS[x.r]}${x.s}</span>`:'';
+  const m=modal(`<h2>📜 Hand history</h2>${H.length?H.map(x=>`<div class="hh"><div class="hhTop"><b>Hand #${x.hand}</b><span>${esc(x.banner||'')}</span></div><div class="hhBoard">Board: ${x.board.length?x.board.map(c).join(''):'<i class="muted">no flop</i>'}</div>
+    <div class="hhP">${x.players.map(p=>`<span class="${p.won?'won':''}">${esc(p.name)}: ${p.cards?p.cards.map(c).join(''):p.folded?'<i>folded</i>':'<i>hidden</i>'}${p.won?' 🏆 +'+money(p.won):''}</span>`).join('')}</div></div>`).join(''):'<p class="muted">No hands finished yet.</p>'}<button class="ghost wide" id="hhClose">Close</button>`);
+  m.classList.add('histM');$('hhClose').onclick=closeModal}
 // ---------- Rendering ----------
 const SLOTS={A:[29,91],B:[8,73],C:[6,44],D:[20,21],E:[80,21],F:[94,44],G:[92,73],H:[71,91]};
 const LAYOUT={1:['D'],2:['C','F'],3:['B','D','G'],4:['B','D','E','G'],5:['B','C','D','E','F'],6:['B','C','D','E','F','G'],7:['B','C','D','E','F','G','H']};
@@ -268,11 +281,21 @@ function render(){sfx();
   if(G.phase!=='over'&&shownOver){shownOver=false;closeModal()}
   Net.sync();
 }
+let oddsKey='',oddsVal=null;
+function winOdds(mp){const opp=G.players.filter(p=>p!==mp&&!p.folded&&!p.out).length;if(!opp||!mp.hole||!mp.hole[0])return null;
+  const key=G.hand+':'+G.board.length+':'+opp;if(key===oddsKey)return oddsVal;oddsKey=key;
+  const used=new Set([...mp.hole,...G.board].map(c=>c.r+c.s)),deck=[];for(const s of SUITS)for(let r=0;r<13;r++)if(!used.has(r+s))deck.push({r,s});
+  let win=0,N=400;for(let t=0;t<N;t++){const d=deck.slice();for(let i=d.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]]}let k=0;
+    const board=G.board.concat(d.slice(k,k+5-G.board.length));k+=5-G.board.length;const mine=best([...mp.hole,...board]);let beat=true,tie=0;
+    for(let o=0;o<opp;o++){const r=best([d[k++],d[k++],...board]),c=cmp(mine,r);if(c<0){beat=false;break}if(c===0)tie++}
+    if(beat)win+=tie?1/(tie+1):1}
+  oddsVal=Math.round(100*win/N);return oddsVal}
 function renderBar(mp,me){
   const bar=$('bar'),pot=G.players.reduce((a,p)=>a+p.total,0);
   if(!mp){bar.innerHTML=`<div class="wait">You are watching this table.</div>`;return}
   const toCall=Math.max(0,G.curBet-mp.bet),mine=G.phase==='play'&&G.turn===me&&!mp.folded;
-  let h=`<div class="pills"><span class="pill">Stack <b>${money(mp.stack)}</b></span><span class="pill">Pot <b>${money(pot)}</b></span>${mine&&toCall?`<span class="pill">To call <b>${money(toCall)}</b></span>`:''}<span class="pill">Blinds <b>${G.sb}/${G.bb}</b></span></div>`;
+  const live=G.phase==='play'&&!mp.folded&&!mp.out&&mp.hole&&mp.hole[0],hn=live&&G.board.length>=3?handName(best([...mp.hole,...G.board])):'',odds=live?winOdds(mp):null;
+  let h=`<div class="pills">${live?`<span class="pill odds" title="Estimated from 400 random deals against the players still in">${hn?'🃏 <b>'+hn+'</b> · ':''}Win chance <b>${odds}%</b></span>`:''}<span class="pill">Stack <b>${money(mp.stack)}</b></span><span class="pill">Pot <b>${money(pot)}</b></span>${mine&&toCall?`<span class="pill">To call <b>${money(toCall)}</b></span>`:''}<span class="pill">Blinds <b>${G.sb}/${G.bb}</b></span>${(G.history||[]).length?'<button class="pill histBtn" id="histBtn" type="button">📜 History</button>':''}</div>`;
   if(mp.out)h+=`<div class="wait">You're out of chips. Watching until the game ends.</div>`;
   else if(!mine)h+=`<div class="wait">${G.phase==='showdown'?'Hand over. Next hand soon…':mp.folded?'You folded. Waiting for the hand to finish…':G.turn>=0?esc(G.players[G.turn].name)+' is thinking…':esc(G.msg)}</div>`;
   else{
@@ -285,7 +308,7 @@ function renderBar(mp,me){
       <button class="pb" data-set="${potTo}"${canRaise?'':' disabled'}>Pot</button><button class="pb allin" data-a="allin">All in</button></div>
       ${canRaise&&max>minTo?`<div class="slider"><span class="muted">${money(minTo)}</span><input type="range" id="rs" min="${minTo}" max="${max}" step="${G.bb/2}" value="${myRaise}" aria-label="Raise amount"><span class="muted">${money(max)}</span></div>`:''}`;
   }
-  bar.innerHTML=h;
+  bar.innerHTML=h;if($('histBtn'))$('histBtn').onclick=showHistory;
   bar.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{myRaise=+b.dataset.set;renderBar(mp,me)});
   bar.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==='allin'&&!confirm('Go all in with '+money(mp.stack)+'?'))return;Net.act({a,to:myRaise})});
   const rs=$('rs');if(rs)rs.oninput=()=>{myRaise=+rs.value;const b=bar.querySelector('[data-a="raise"]');if(b)b.textContent=(G.curBet?'Raise ':'Bet ')+money(myRaise)};
@@ -294,7 +317,7 @@ function renderBar(mp,me){
 setInterval(()=>{if(!G||G.phase!=='play'||G.turn<0)return;const el=document.querySelector('.ava[data-turn="1"]');if(el)el.style.setProperty('--t',Math.max(0,1-(Date.now()-turnSeenAt)/TURN()))},200);
 $('dealer').innerHTML=dealerSVG({style:'fantasy'});
 for(let i=0;i<14;i++){const s=document.createElement('div');s.className='spark';s.style.left=(Math.random()*100)+'%';s.style.top=(60+Math.random()*40)+'%';s.style.animationDelay=(Math.random()*6)+'s';$('scene').append(s)}
-Net.init({game:'holdem',title:"Texas Hold'em",min:2,max:8,bots:true,
+Net.init({game:'holdem',result:s=>s.phase==='over'&&s.winner>=0?[s.winner]:null,title:"Texas Hold'em",min:2,max:8,bots:true,
   extra:'<label for="hStack">Starting chips</label><select id="hStack" data-opt="stack"><option value="1000">1,000</option><option value="2000" selected>2,000</option><option value="5000">5,000</option></select><label for="hBl">Blinds</label><select id="hBl" data-opt="blinds"><option value="20" selected>10 / 20</option><option value="50">25 / 50</option><option value="100">50 / 100</option></select><label for="hT">Turn timer</label><select id="hT" data-opt="timer"><option value="20">20 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option></select>',
   onStart:(players,o)=>start(players,o),onAction,getState:()=>G,
   onState:s=>{G=s;render()},
