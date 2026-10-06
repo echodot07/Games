@@ -26,6 +26,7 @@ const Net = (() => {
       me = (await r.json()).user;
     } catch { return showLobby(true) }
     header();
+    if(typeof GameFavorites!=='undefined')GameFavorites.mount(c.game,c.title);
     chatRoot(); placeChat(); measureTop();
     if (window.ResizeObserver) { const t = document.querySelector('.top'); if (t) new ResizeObserver(measureTop).observe(t) }
     connect();

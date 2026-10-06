@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const express = require('express');
 const { WebSocketServer } = require('ws');
 const Career = require('./lib/career');
+const Preferences = require('./lib/preferences');
 
 loadEnv();
 const PORT = Number(process.env.PORT) || 3000;
@@ -162,6 +163,15 @@ app.get('/api/me', (req, res) => {
   if (!user) return res.status(401).json({ error: 'login required', discord: !!(CLIENT_ID && CLIENT_SECRET), devLogin: DEV_LOGIN });
   res.json({ user });
 });
+
+// Account-synced game library preferences: favorites, pins, custom order and recents.
+function preferencesOf(id){const u=social.users[id]||(social.users[id]={code:friendCode()});return Preferences.normalize(u.library||{},GAMES)}
+function savePreferences(id,value){social.users[id].library=value;persistSocial();return value}
+app.get('/api/library', (req,res)=>{const user=userOf(req);if(!user)return res.status(401).json({error:'login required'});res.json(preferencesOf(user.id))});
+app.post('/api/library/favorite', (req,res)=>{const user=userOf(req);if(!user)return res.status(401).json({error:'login required'});try{res.json(savePreferences(user.id,Preferences.favorite(preferencesOf(user.id),req.body?.game,!!req.body?.favorite,GAMES)))}catch(e){res.status(400).json({error:e.message})}});
+app.post('/api/library/pin', (req,res)=>{const user=userOf(req);if(!user)return res.status(401).json({error:'login required'});try{res.json(savePreferences(user.id,Preferences.pin(preferencesOf(user.id),req.body?.game,!!req.body?.pinned,GAMES)))}catch(e){res.status(400).json({error:e.message})}});
+app.post('/api/library/order', (req,res)=>{const user=userOf(req);if(!user)return res.status(401).json({error:'login required'});try{res.json(savePreferences(user.id,Preferences.reorder(preferencesOf(user.id),req.body?.games,GAMES)))}catch(e){res.status(400).json({error:e.message})}});
+app.post('/api/library/recent', (req,res)=>{const user=userOf(req);if(!user)return res.status(401).json({error:'login required'});try{res.json(savePreferences(user.id,Preferences.played(preferencesOf(user.id),req.body?.game,req.body?.mode,GAMES)))}catch(e){res.status(400).json({error:e.message})}});
 
 // Change your nickname (2-20 characters). An empty name goes back to your Discord name.
 // It updates every login session, friends lists and any room you're in.

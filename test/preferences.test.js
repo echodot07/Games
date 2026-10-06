@@ -1,0 +1,5 @@
+const test=require('node:test');const assert=require('node:assert/strict');const P=require('../lib/preferences');const valid=new Set(['chess','ludo','uno']);
+test('favorites can be added, removed and pinned',()=>{let p=P.favorite({},'chess',true,valid,10);assert.deepEqual(p.favorites,[{game:'chess',favoritedAt:10,pinned:false}]);p=P.pin(p,'chess',true,valid);assert.equal(p.favorites[0].pinned,true);p=P.favorite(p,'chess',false,valid);assert.deepEqual(p.favorites,[])});
+test('favorite order is saved without losing entries',()=>{let p={favorites:['chess','ludo','uno']};p=P.reorder(p,['uno','chess'],valid);assert.deepEqual(p.favorites.map(x=>x.game),['uno','chess','ludo'])});
+test('recent games are deduplicated, newest first and store mode',()=>{let p=P.played({},'chess','Ranked',valid,10);p=P.played(p,'ludo','Quick Match',valid,20);p=P.played(p,'chess','Private Room',valid,30);assert.deepEqual(p.recent,[{game:'chess',at:30,mode:'Private Room'},{game:'ludo',at:20,mode:'Quick Match'}])});
+test('unknown games are rejected',()=>assert.throws(()=>P.favorite({},'fake',true,valid),/Unknown game/));
