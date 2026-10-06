@@ -36,6 +36,9 @@
 .tile.pick:hover{filter:brightness(1.5);transform:scale(1.08);z-index:5}
 .pickbar{background:linear-gradient(90deg,#1ec8e6,#7a5cff);color:#fff;font-weight:900;border-radius:12px;padding:8px 14px;box-shadow:0 6px 20px #1ec8e655;animation:hlp 1s ease-in-out infinite alternate}
 .tradeAny{margin-top:10px}
+.tpCard{background:#120f20;border:1px solid #4a3f78;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.tpWho{display:flex;align-items:center;gap:6px;font-size:.88rem;flex-wrap:wrap}.tpWho .tav{width:22px;height:22px;font-size:.7rem}.tpArrow{color:var(--accent);font-weight:900}
+.tpCard small{color:var(--muted);font-size:.78rem}.tpCard button{margin:0;padding:9px}
 /* Big dice roll over the board */
 .diceOv{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;pointer-events:none;border-radius:14px;background:radial-gradient(circle,#0b0914e6 30%,#0b091400 72%)}
 .diceOv.show{display:flex;animation:dOvIn .2s ease-out}.diceOv.fade{animation:dOvOut .45s ease-in forwards}
@@ -220,6 +223,7 @@ button.tpc:hover{border-color:#ffffff40;transform:translateY(-1px)}
 <section class="panel"><div class="eyebrow">Activity</div><div class="feed" id="feed"></div></section></aside>
 <div class="board" id="board"></div>
 <aside class="side"><section class="panel"><div class="eyebrow">Players</div><div id="plist"></div></section>
+<section class="panel"><div class="eyebrow">Trades</div><div id="tradePanel"></div></section>
 <section class="panel"><div class="eyebrow">Your properties</div><div class="myprops" id="myprops"></div></section>
 <section class="panel muted" style="font-size:.82rem;line-height:1.5">Click any tile to see its rent. Own every city in a country to double its rent and build houses (evenly). Unbought properties go to auction. Doubles roll again; three doubles sends you to jail. Passing GO pays $300. You can trade any time, even when it's not your turn.<span id="mapNote"></span></section></aside></div></main>
 <script src="common.js"></script><script src="net.js"></script><script src="dice3d.js"></script><script>
@@ -528,15 +532,15 @@ function render(){
   const p=cur(),mine=me===G.turn&&!p.bot&&G.phase!=='moving',involved=!!(G.trade&&(G.trade.from===me||G.trade.to===me)),canTrade=me>=0&&!G.players[me].out&&G.phase!=='over'&&G.phase!=='colors'&&!G.trade;let acts='';
   const btn=(a,t,cls,dis)=>acts+=`<button class="${cls}" data-a="${a}"${dis?' disabled':''}>${t}</button>`;
   if(mine&&!involved){
-    if(G.phase==='roll'){if(p.jail){btn('bail','💵 Pay $50 bail','secondary',p.cash<50);if(p.cards)btn('card','🎟️ Use jail card','secondary');btn('roll','🎲 Roll for doubles','primary go')}else btn('roll','🎲 Roll dice','primary go');btn('trade','🤝 Trade','ghost');btn('manage','🏗️ Build & manage','ghost')}
+    if(G.phase==='roll'){if(p.jail){btn('bail','💵 Pay $50 bail','secondary',p.cash<50);if(p.cards)btn('card','🎟️ Use jail card','secondary');btn('roll','🎲 Roll for doubles','primary go')}else btn('roll','🎲 Roll dice','primary go');btn('manage','🏗️ Build & manage','ghost')}
     if(G.phase==='buy'){const s=B[p.pos];btn('buy','🏠 Buy for '+$$(s.p),'primary go',p.cash<s.p);btn('auction',RL().auction?'🔨 Auction':'Skip','secondary');btn('manage','🏗️ Build & manage','ghost')}
-    if(G.phase==='end'){btn('end','✅ End turn','primary go');btn('trade','🤝 Trade','ghost');btn('manage','🏗️ Build & manage','ghost')}
-    if(G.phase==='debt'){btn('cont','Continue','primary',p.cash<0);btn('manage','🏗️ Build & manage','secondary');btn('trade','🤝 Trade','ghost');btn('bankrupt','Declare bankruptcy','danger')}
+    if(G.phase==='end'){btn('end','✅ End turn','primary go');btn('manage','🏗️ Build & manage','ghost')}
+    if(G.phase==='debt'){btn('cont','Continue','primary',p.cash<0);btn('manage','🏗️ Build & manage','secondary');btn('bankrupt','Declare bankruptcy','danger')}
   }
-  if(!mine&&canTrade)btn('trade','🤝 Trade','ghost');
+  
   let extra='';
   if(G.auction){const A=G.auction,s=B[A.i],canBid=me>=0&&!G.players[me].out&&A.who!==me;extra=`<div class="panelbox"><h3>🔨 Auction: ${esc(s.n)} <small class="muted">(list ${$$(s.p)})</small></h3><div>${A.who<0?'No bids yet':'<b>'+$$(A.high)+'</b> by '+esc(G.players[A.who].name)} · closes in ${Math.max(0,A.left)}s</div>${me>=0&&!G.players[me].out?`<div class="row">${[10,50,100].map(v=>`<button class="secondary" data-bid="${A.high+v}"${canBid&&G.players[me].cash>=A.high+v?'':' disabled'}>Bid ${$$(A.high+v)}</button>`).join('')}</div>`:''}</div>`}
-  if(G.trade){const o=G.trade;extra+=`<div class="panelbox tradeBox"><h3>🤝 Trade offer</h3>${tradeView(o)}${o.to===me?'<div class="row"><button class="primary" data-tr="1">Accept</button><button class="danger" data-tr="0">Decline</button></div>':o.from===me?'<div class="row"><span class="muted">Waiting for '+esc(G.players[o.to].name)+'…</span><button class="ghost" data-tr="cancel">Withdraw</button></div>':'<div class="muted">Waiting for '+esc(G.players[o.to].name)+' to answer…</div>'}</div>`}
+  if(G.trade&&(G.trade.from===me||G.trade.to===me)){const o=G.trade;extra+=`<div class="panelbox tradeBox"><h3>🤝 Trade offer</h3>${tradeView(o)}${o.to===me?'<div class="row"><button class="primary" data-tr="1">Accept</button><button class="danger" data-tr="0">Decline</button></div>':o.from===me?'<div class="row"><span class="muted">Waiting for '+esc(G.players[o.to].name)+'…</span><button class="ghost" data-tr="cancel">Withdraw</button></div>':'<div class="muted">Waiting for '+esc(G.players[o.to].name)+' to answer…</div>'}</div>`}
   if(G.phase==='colors'){const left=Math.max(0,Math.ceil((G.pickEnd-Date.now())/1000)),mineP=me>=0?G.players[me]:null;
     extra=`<div class="panelbox colorPick"><h3>🎨 Pick your color</h3>${mineP&&!mineP.bot?'':'<p class="muted" style="text-align:center;margin:0">Players are picking their colors…</p>'}
       <div class="cgrid">${PCOLORS.map(([c,n])=>{const by=G.players.findIndex(q=>q.picked&&!q.bot&&q.color===c),mineC=by===me;return `<button data-col="${c}" style="background:${c}" title="${n}${by>=0&&!mineC?' (taken by '+esc(G.players[by].name)+')':''}" aria-label="${n}"${(by>=0&&!mineC)||!mineP?' disabled':''} class="${mineC?'mine':''}">${mineC?'✓':by>=0?esc(G.players[by].name[0].toUpperCase()):''}</button>`}).join('')}</div>
@@ -554,11 +558,12 @@ function render(){
   $('board').querySelectorAll('[data-bid]').forEach(b=>b.onclick=()=>Net.act({a:'bid',amt:+b.dataset.bid}));
   $('board').querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>Net.act(b.dataset.tr==='cancel'?{a:'tradeCancel'}:{a:'tradeReply',ok:b.dataset.tr==='1'}));
   $('plist').innerHTML=G.players.map((q,pi)=>`<div class="pl${pi===G.turn&&G.phase!=='over'?' active':''}${q.out?' out':''}"><div class="hd" data-p="${pi}" role="button" tabindex="0" title="See where ${esc(q.name)} is and what they own"><i class="tk" style="background:${q.color}">${esc((q.name||'?')[0].toUpperCase())}</i><span>${esc(q.name)}${q.bot?' 🤖':''}${pi===me?' (you)':''}${q.jail?' 🔒':''}${q.cards?' 🎟️×'+q.cards:''}</span><b class="cash">${q.out?'Bankrupt':$$(q.cash)}</b></div>${pi===me?`<div class="chips">${owned(pi).map(i=>`<button class="chip${G.props[i].m?' m':''}" data-i="${i}" style="background:${B[i].t==='prop'?GROUPS[B[i].g].c:'#554a78'}">${esc(B[i].n)}${G.props[i].h?' '+(G.props[i].h===5?'H':G.props[i].h):''}</button>`).join('')}</div>`:`<div class="pcount" data-p="${pi}" role="button" tabindex="0">🏠 ${owned(pi).length} propert${owned(pi).length===1?'y':'ies'} · <u>tap name to view</u></div>`}</div>`).join('');
-  $('plist').insertAdjacentHTML('beforeend',canTrade?'<button class="secondary wide tradeAny" id="tradeAny">🤝 Trade with a player</button>':'');if($('tradeAny'))$('tradeAny').onclick=()=>openTrade();
+  renderTradePanel(me,canTrade);
   $('plist').querySelectorAll('.chip').forEach(c=>c.onclick=()=>info(+c.dataset.i));
   $('plist').querySelectorAll('[data-p]').forEach(d=>{d.onclick=()=>playerInfo(+d.dataset.p);d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();playerInfo(+d.dataset.p)}}});
   if(openModal&&openModal.k==='info')info(openModal.i);if(openModal&&openModal.k==='player')playerInfo(openModal.pi,true);if(openModal&&openModal.k==='manage')manage();
   offerPopup();
+  if(openModal&&openModal.k==='tview'&&!G.trade)closeM();
   if(G.phase==='over'&&!shownOver){shownOver=true;closeM();endScreen()}
   if(G.phase!=='over'&&shownOver){shownOver=false;$('endOv')?.remove()}
   renderSides(me);
@@ -676,6 +681,24 @@ function openTrade(pre){pre=pre||{};
     drawDeal()};
   draw();
 }
+// Trades panel: start a trade, and see the offer that's waiting (anyone can look; only the two players act on it).
+function renderTradePanel(me,canTrade){const o=G.trade,el=$('tradePanel');if(!el)return;
+  let html='';
+  if(o){const A=G.players[o.from],Bp=G.players[o.to],mine=o.from===me||o.to===me;
+    html+=`<div class="tpCard"><div class="tpWho"><span class="tav" style="background:${A.color}">${esc(A.name[0].toUpperCase())}</span><b>${esc(A.name)}</b><span class="tpArrow">⇄</span><span class="tav" style="background:${Bp.color}">${esc(Bp.name[0].toUpperCase())}</span><b>${esc(Bp.name)}</b></div>
+      <small>${o.to===me?'Wants to trade with you':o.from===me?'Waiting for '+esc(Bp.name)+' to answer…':'Waiting for '+esc(Bp.name)+' to answer'}</small>
+      <button class="${o.to===me?'primary':'secondary'} wide" id="tpView">${o.to===me?'📩 View & answer':mine?'👀 View my offer':'👀 View trade'}</button></div>`}
+  if(canTrade)html+='<button class="secondary wide tradeAny" id="tradeAny">🤝 Trade with a player</button>';
+  else if(!o)html+=`<p class="muted" style="margin:0;font-size:.85rem">${me<0?'You are watching.':'No trades right now.'}</p>`;
+  else if(me>=0&&!G.players[me].out)html+='<p class="muted" style="margin:8px 0 0;font-size:.78rem">You can start a new trade when this one is answered.</p>';
+  el.innerHTML=html;
+  if($('tradeAny'))$('tradeAny').onclick=()=>openTrade();
+  if($('tpView'))$('tpView').onclick=()=>{if(o.to===me){offerSeen='';offerPopup()}else viewTrade()}}
+// Read-only look at the waiting offer (the sender can also withdraw it here).
+function viewTrade(){const o=G.trade;if(!o)return;const me=Net.mySeat();openModal={k:'tview'};
+  const m=modal(`<h2>🤝 ${esc(G.players[o.from].name)} ⇄ ${esc(G.players[o.to].name)}</h2><p class="muted" style="margin:0 0 6px">${o.from===me?'Your offer is waiting for '+esc(G.players[o.to].name)+'.':esc(G.players[o.from].name)+' offered '+esc(G.players[o.to].name)+' this trade.'}</p>${tradeView(o)}
+    <div class="row tacts" style="margin-top:14px">${o.from===me?'<button class="danger" id="tvWithdraw">Withdraw offer</button>':''}<button class="ghost" id="tvClose">Close</button></div>`);m.classList.add('tradeM');
+  $('tvClose').onclick=closeM;if($('tvWithdraw'))$('tvWithdraw').onclick=()=>{closeM();Net.act({a:'tradeCancel'})}}
 // Incoming or pending offer, shown as the same property cards.
 function tradeView(o){const me=Net.mySeat(),who=pi=>pi===me?'You give':esc(G.players[pi].name)+' gives';const col=(pi,items,cash,title)=>`<div class="tside small"><div class="thead"><i class="dotc" style="background:${G.players[pi].color}"></i><div><small>${title}</small><b>${esc(G.players[pi].name)}</b></div></div><div class="tgrid">${items.map(i=>tradeCard(i,false,false)).join('')}${cash?`<div class="tpc cashc"><i class="strip" style="background:#2fb36b"></i><span class="tn">💵 Cash</span><span class="tv">${$$(cash)}</span></div>`:''}${!items.length&&!cash?'<p class="muted tnone">Nothing</p>':''}</div></div>`;
   return `<div class="tcols2">${col(o.from,o.give,o.giveCash,who(o.from))}<div class="tswap" aria-hidden="true">⇄</div>${col(o.to,o.get,o.getCash,who(o.to))}</div>`}

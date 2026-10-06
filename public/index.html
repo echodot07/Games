@@ -55,6 +55,10 @@
 .discord{display:inline-flex;align-items:center;gap:10px;background:#5865f2;color:#fff;border:0;border-radius:14px;padding:15px 24px;font-weight:900;font-size:1.05rem;text-decoration:none;box-shadow:0 8px 24px #5865f255;transition:transform .12s,background .12s}
 .discord:hover{background:#4752c4;transform:translateY(-2px)}.discord svg{width:26px;height:20px}
 .user{display:flex;align-items:center;gap:10px;font-weight:700}
+.nickBtn{display:inline-flex;align-items:center;gap:6px;background:none;border:1px solid transparent;border-radius:10px;padding:5px 8px;color:var(--text);font-weight:800;font-size:1rem;cursor:pointer}
+.nickBtn:hover{border-color:#5a507a;background:#ffffff0d}.nickBtn i{font-style:normal;font-size:.85rem;opacity:.75}
+.nickM input{width:100%;box-sizing:border-box;background:#120f20;border:1px solid #4a4166;border-radius:12px;padding:12px 14px;color:var(--text);font-size:1.05rem;font-weight:700}
+.nickM .cnt{text-align:right;font-size:.75rem;color:var(--muted);margin-top:4px}.nickM .err{color:#ff8a8a;font-weight:700;min-height:1.3em;font-size:.88rem}
 .dev{margin-top:20px;padding-top:16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .dev input{background:#120f20;border:1px solid #4a4166;border-radius:8px;padding:9px;color:var(--text)}
 .preview{max-width:1100px;margin:34px auto 60px;padding:0 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;opacity:.9}
@@ -118,9 +122,23 @@ const next=new URLSearchParams(location.search).get('next');
 const safeNext=next&&next.startsWith('/')&&!next.startsWith('//')?next:null;
 const DISCORD_LOGO='<svg viewBox="0 0 71 55" aria-hidden="true"><path fill="currentColor" d="M60.1 4.9A58.5 58.5 0 0 0 45.6.4a40 40 0 0 0-1.8 3.7 54 54 0 0 0-16.2 0A38 38 0 0 0 25.7.4 58.4 58.4 0 0 0 11.2 4.9C2 18.6-.5 32 .7 45.2a58.8 58.8 0 0 0 17.9 9 43 43 0 0 0 3.8-6.2 38 38 0 0 1-6-2.9l1.5-1.1a42 42 0 0 0 35.9 0l1.5 1.1a38 38 0 0 1-6 2.9 43 43 0 0 0 3.8 6.2 58.6 58.6 0 0 0 17.9-9c1.4-15.3-2.4-28.6-10.9-40.3ZM23.7 37.1c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2 6.5 3.3 6.4 7.2c0 4-2.8 7.2-6.4 7.2Zm23.6 0c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2 6.5 3.3 6.4 7.2c0 4-2.8 7.2-6.4 7.2Z"/></svg>';
 
+// Nickname: what everyone sees in rooms, chat and friends lists.
+function editNick(u){
+  const root=document.createElement('div');root.className='modal-back';
+  root.innerHTML=`<div class="modal nickM" role="dialog" aria-modal="true" aria-labelledby="nkT"><h2 id="nkT">✏️ Change your nickname</h2><p class="muted" style="margin-top:0">This is the name other players see in rooms, chat and friends lists.</p>
+    <input id="nkIn" maxlength="20" autocomplete="off" aria-label="Nickname" value="${esc(u.name)}"><div class="cnt" id="nkCnt"></div><div class="err" id="nkErr"></div>
+    <div class="row" style="justify-content:space-between;margin-top:6px">${u.discordName&&u.discordName!==u.name?`<button class="ghost" id="nkReset">Use my Discord name (${esc(u.discordName)})</button>`:'<span></span>'}<div class="row"><button class="ghost" id="nkCancel">Cancel</button><button class="primary" id="nkSave">Save</button></div></div></div>`;
+  document.body.append(root);const inp=root.querySelector('#nkIn'),cnt=()=>root.querySelector('#nkCnt').textContent=inp.value.trim().length+' / 20';cnt();inp.oninput=cnt;inp.focus();inp.select();
+  const close=()=>root.remove();root.onclick=e=>{if(e.target===root)close()};root.querySelector('#nkCancel').onclick=close;
+  const save=async name=>{const err=root.querySelector('#nkErr');name=name.replace(/\s+/g,' ').trim();if(name&&(name.length<2||name.length>20)){err.textContent='Nicknames need 2 to 20 characters.';return}
+    const r=await fetch('/api/nickname',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})}).then(r=>r.json()).catch(()=>({error:'Could not reach the server.'}));
+    if(r.error){err.textContent=r.error;return}close();showLoggedIn(r.user)};
+  root.querySelector('#nkSave').onclick=()=>save(inp.value);inp.onkeydown=e=>{if(e.key==='Enter')save(inp.value);if(e.key==='Escape')close()};
+  const rs=root.querySelector('#nkReset');if(rs)rs.onclick=()=>save('')}
 function showLoggedIn(u){
   if(safeNext){location.replace(safeNext);return}
-  $('user').innerHTML=(u.avatar?`<img class="av" src="${esc(u.avatar)}" alt="">`:`<span class="av">${esc(u.name[0])}</span>`)+`<span>${esc(u.name)}</span><a class="ghost" href="/auth/logout">Log out</a>`;
+  $('user').innerHTML=(u.avatar?`<img class="av" src="${esc(u.avatar)}" alt="">`:`<span class="av">${esc(u.name[0])}</span>`)+`<button class="nickBtn" id="nickBtn" title="Change your nickname"><span>${esc(u.name)}</span><i>✏️</i></button><a class="ghost" href="/auth/logout">Log out</a>`;
+  $('nickBtn').onclick=()=>editNick(u);
   $('gate').innerHTML='<div class="joinbox"><input id="code" maxlength="6" placeholder="ROOM CODE" aria-label="Room code" autocomplete="off"><button class="primary" id="join">Join game</button></div><p class="muted" id="joinMsg" style="font-size:.9rem;min-height:1.2em;margin:8px 0 0"></p>';
   $('home').hidden=false;
   const join=async()=>{const c=$('code').value.trim().toUpperCase(),m=$('joinMsg');if(c.length<4){m.textContent='Enter the 6-letter code your friend shared.';return}

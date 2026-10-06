@@ -55,6 +55,10 @@ function userOf(req) {
   return s.user;
 }
 function startSession(res, user) {
+  // A nickname the player picked replaces the name from Discord on every login.
+  const known = social.users[user.id];
+  user.discordName = user.name;
+  if (known && known.nick) user.name = known.nick;
   rememberUser(user);
   const sid = crypto.randomBytes(24).toString('hex');
   sessions.set(sid, { user, exp: Date.now() + SESSION_MS });
@@ -78,6 +82,7 @@ function friendCode() {
 }
 function rememberUser(user) {
   const u = social.users[user.id] || (social.users[user.id] = { code: friendCode() });
+  if (user.discordName && u.discordName !== user.discordName) { u.discordName = user.discordName; persistSocial() }
   if (u.name !== user.name || u.avatar !== user.avatar) { u.name = user.name; u.avatar = user.avatar; persistSocial() }
   else if (!u.name) persistSocial();
   return u;
@@ -154,6 +159,25 @@ app.get('/api/me', (req, res) => {
   const user = userOf(req);
   if (!user) return res.status(401).json({ error: 'login required', discord: !!(CLIENT_ID && CLIENT_SECRET), devLogin: DEV_LOGIN });
   res.json({ user });
+});
+
+// Change your nickname (2-20 characters). An empty name goes back to your Discord name.
+// It updates every login session, friends lists and any room you're in.
+const nickTimes = new Map();
+app.post('/api/nickname', (req, res) => {
+  const user = userOf(req);
+  if (!user) return res.status(401).json({ error: 'login required' });
+  const last = nickTimes.get(user.id) || 0;
+  if (Date.now() - last < 1500) return res.status(429).json({ error: 'Please wait a moment before changing your name again.' });
+  let name = String((req.body && req.body.name) || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim();
+  if (name && (name.length < 2 || name.length > 20)) return res.status(400).json({ error: 'Nicknames need 2 to 20 characters.' });
+  nickTimes.set(user.id, Date.now());
+  const u = rememberUser(user);
+  if (name) u.nick = name; else { delete u.nick; name = u.discordName || user.discordName || user.name }
+  for (const s of sessions.values()) if (s.user && s.user.id === user.id) s.user.name = name;
+  u.name = name; persistSocial(); persistSessions();
+  for (const room of rooms.values()) { const m = room.members.find(x => x.id === user.id); if (m) { m.name = name; broadcastRoom(room); saveRooms() } }
+  res.json({ ok: true, user: { ...user, name } });
 });
 
 app.get('/api/friends', (req, res) => {
