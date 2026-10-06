@@ -185,6 +185,15 @@ app.post('/api/nickname', (req, res) => {
 // ---- Stats (persisted): games played and won per player, weekly wins for leaderboards ----
 const STATS_FILE = path.join(__dirname, '.stats.json');
 const stats = Object.assign({ users: {}, weeks: {} }, readJson(STATS_FILE) || {});
+// One-time production migration: clear every player's career and leaderboard
+// progress while preserving accounts, sessions, friends, and room data.
+const PROGRESSION_RESET_VERSION = 1;
+if (stats.resetVersion !== PROGRESSION_RESET_VERSION) {
+  stats.users = {};
+  stats.weeks = {};
+  stats.resetVersion = PROGRESSION_RESET_VERSION;
+  fs.writeFileSync(STATS_FILE, JSON.stringify(stats));
+}
 let statsTimer = null;
 function persistStats() { clearTimeout(statsTimer); statsTimer = setTimeout(() => fs.writeFile(STATS_FILE, JSON.stringify(stats), () => {}), 800) }
 function weekKey(t = Date.now()) { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10) }

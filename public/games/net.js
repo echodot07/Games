@@ -63,7 +63,7 @@ const Net = (() => {
     if (m.t === 'invite') { showInvite(m.inv); return }
     if (m.t === 'progression') {
       const x=m.match||{},c=m.career||{},delta=Number(x.trophyDelta)||0;
-      toast(`${x.result==='win'?'Victory':'Match complete'} Â· +${x.xp||25} XP Â· ${delta>=0?'+':''}${delta} trophies Â· Level ${c.level||1}`);
+      toast(`${x.result==='win'?'Victory':'Match complete'} · +${x.xp||25} XP · ${delta>=0?'+':''}${delta} trophies · Level ${c.level||1}`);
       if(x.result==='win'&&typeof GameFX!=='undefined')GameFX.emit('MATCH_FINISHED',{result:x.result,career:c,reward:x});
       return;
     }
