@@ -34,7 +34,8 @@
       c.onpointerup=e=>{clearTimeout(holdTimer);if(!touchDrag)return;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-shelf-game]')?.dataset.shelfGame,id=touchDrag;touchDrag=null;c.classList.remove('dragging');root.querySelectorAll('.dropBefore').forEach(x=>x.classList.remove('dropBefore'));if(target&&target!==id){const ids=prefs.favorites.map(x=>x.game).filter(x=>x!==id),at=ids.indexOf(target);ids.splice(at,0,id);saveOrder(ids)}};c.onpointercancel=()=>{clearTimeout(holdTimer);touchDrag=null;c.classList.remove('dragging')}});
   }
   function renderAll(){renderHome();if(typeof render==='function')render()}
-  async function init(){if(started)return;started=true;try{const [p,c]=await Promise.all([fetch('/api/library'),fetch('/api/career')]);if(p.ok)prefs=await p.json();if(c.ok)career=await c.json();renderAll()}catch{started=false}}
+  function setupToggle(){const root=document.getElementById('personalLibrary'),button=document.getElementById('libraryToggle');if(!root||!button||button.dataset.ready)return;button.dataset.ready='1';const setOpen=open=>{root.hidden=!open;button.setAttribute('aria-expanded',String(open));button.querySelector('span').textContent=open?'Hide personalized game rows':'Show personalized game rows'};button.onclick=()=>setOpen(root.hidden);document.querySelectorAll('[data-open-library]').forEach(link=>link.addEventListener('click',()=>setOpen(true)))}
+  async function init(){if(started)return;started=true;setupToggle();try{const [p,c]=await Promise.all([fetch('/api/library'),fetch('/api/career')]);if(p.ok)prefs=await p.json();if(c.ok)career=await c.json();renderAll()}catch{started=false}}
   window.ArcadeLibrary={init,toggle,isFavorite,get prefs(){return prefs}};
   addEventListener('arcade:login',init);if(document.getElementById('home')&&!document.getElementById('home').hidden)init();
 })();
