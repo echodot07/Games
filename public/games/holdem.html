@@ -3,8 +3,9 @@ body::before{display:none}
 body{background:radial-gradient(ellipse at 50% 10%,#3a1466,#16082b 55%,#0b0416)}
 .top{background:#12061fcc;border-color:#3b1d5c}
 .wrap{max-width:1240px}
-.sceneWrap{container-type:inline-size;width:min(100%,calc((100vh - 290px)*1.6));margin:0 auto}
-@media (max-width:700px){.sceneWrap{width:100%}}
+.sceneWrap{container-type:inline-size;width:min(100%,calc((var(--avH) - 252px)*1.6));margin:0 auto}
+main.wrap{padding-top:10px;padding-bottom:8px}
+@media (max-width:700px){.sceneWrap{width:min(100%,calc((var(--avH) - 300px)*10/15))}.bar{max-width:min(100%,calc((var(--avH) - 300px)*10/15))!important;margin-top:6px!important;padding:8px 8px!important;gap:7px!important}.pills{gap:5px}.pill{padding:4px 9px;font-size:.74rem}.btns{gap:5px}.pb{padding:9px 8px;min-width:58px;font-size:.74rem}.pb.raise{min-width:90px}.slider input{width:100%}#log{display:none}}
 .scene{--q:1cqw;position:relative;width:100%;aspect-ratio:16/10;border-radius:calc(2*var(--q));overflow:hidden;
   background:radial-gradient(ellipse at 50% 30%,#4a1c7a 0%,#26103f 45%,#12071f 80%),#12071f;box-shadow:0 2cqw 6cqw #000a}
 @media (max-width:700px){.scene{--q:1.55cqw;aspect-ratio:10/15}}
@@ -68,7 +69,7 @@ body{background:radial-gradient(ellipse at 50% 10%,#3a1466,#16082b 55%,#0b0416)}
 .myCards .hc:nth-child(1){transform:rotate(-9deg) translateY(calc(.6*var(--q)))}.myCards .hc:nth-child(2){transform:rotate(8deg);margin-left:calc(-2.2*var(--q))}
 .handName{position:absolute;left:62%;top:78%;transform:translateY(-50%);background:#12071fd9;border:calc(.12*var(--q)) solid #9b5cff88;border-radius:99px;padding:calc(.2*var(--q)) calc(.9*var(--q));z-index:8;font:800 calc(1.1*var(--q)) Inter,system-ui,sans-serif;color:#e7c9ff;text-shadow:0 1px 3px #000;white-space:nowrap}
 /* action bar */
-.bar{max-width:min(100%,calc((100vh - 290px)*1.6));margin:12px auto 0;background:linear-gradient(180deg,#261043,#170a2b);border:1px solid #4b2477;border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 0 30px #7b2fd033}
+.bar{max-width:min(100%,calc((var(--avH) - 252px)*1.6));margin:8px auto 0;background:linear-gradient(180deg,#261043,#170a2b);border:1px solid #4b2477;border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 0 30px #7b2fd033}
 .pills{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
 .pill{background:#12071f;border:1px solid #6b3fb0;border-radius:99px;padding:6px 14px;font-weight:800;color:#e9dcff;font-size:.9rem}.pill b{color:#ffe27a}
 .btns{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;align-items:center}
@@ -92,7 +93,7 @@ body{background:radial-gradient(ellipse at 50% 10%,#3a1466,#16082b 55%,#0b0416)}
   <div id="seats"></div>
 </div></div>
 <div class="bar" id="bar"></div>
-<div class="log" id="log" style="margin:10px auto 0;max-width:min(100%,calc((100vh - 290px)*1.6))" aria-live="polite"></div></main>
+<div class="log" id="log" style="margin:8px auto 0;max-height:46px;max-width:min(100%,calc((var(--avH) - 252px)*1.6))" aria-live="polite"></div></main>
 <script src="common.js"></script><script src="net.js"></script><script src="dealer.js"></script><script>
 // ---------- Hand evaluation ----------
 const V=c=>c.r===0?14:c.r+1;

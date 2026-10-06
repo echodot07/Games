@@ -31,6 +31,10 @@ button.slot{cursor:pointer}button.slot:not(:disabled):hover{transform:translateX
 @media (max-width:640px){.pups{top:auto;bottom:70px;flex-direction:row;flex-wrap:wrap;width:auto;right:60px}.slot{min-height:36px;padding:4px 6px}.slot span{display:none}.pups .ttl{display:none}}
 .under{color:var(--good)}.over{color:var(--bad)}
 .loading{position:absolute;inset:0;display:grid;place-items:center;color:#10202f;font-weight:800}
+/* Fit to screen: sizes come from --avH (height under the header) */
+main.wrap{padding-top:10px}
+#cv{height:min(calc(var(--avH) - 66px),calc((100vw - var(--dockW) - 32px)*9/16))}
+@media (max-width:700px){#cv{height:min(calc(var(--avH) - 200px),125vw)}}
 </style></head><body>
 <header class="top"><div class="brand"><i>⛳</i> Minigolf</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
 <main class="wrap">

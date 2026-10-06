@@ -3,8 +3,15 @@ body::before{display:none}
 body{background:#07121a}
 .top{background:#050d13}
 .wrap{max-width:1240px;padding-top:12px}
-.sceneWrap{container-type:inline-size;width:min(100%,calc((100vh - 230px)*1.6));margin:0 auto}
-@media (max-width:700px){.sceneWrap{width:100%}}
+.sceneWrap{container-type:inline-size;width:min(100%,calc((var(--avH) - 190px)*1.6));margin:0 auto}
+main.wrap{padding-top:10px;padding-bottom:8px}.rulesNote{text-align:center;font-size:.78rem;margin:6px 0 0}
+/* Players-only mode: no dealer, no Pair Plus, a shared pot in the middle */
+.scene.pvp .rules,.scene.pvp .dslots,.scene.pvp .spotB.pp{display:none}
+.potBox{position:absolute;left:50%;top:9%;transform:translateX(-50%);z-index:6;text-align:center;color:#fff;font-weight:900}
+.potBox .pv{display:inline-flex;align-items:center;gap:calc(.6*var(--q));padding:calc(.6*var(--q)) calc(1.8*var(--q));border-radius:999px;background:linear-gradient(#ffe27a,#e09a12);color:#3a2000;font-size:calc(1.9*var(--q));box-shadow:0 calc(.4*var(--q)) calc(1.4*var(--q)) #0008}
+.potBox small{display:block;margin-top:calc(.7*var(--q));font-size:calc(1*var(--q));color:#e7f7ef;font-weight:800;text-shadow:0 1px 2px #0008}
+.pvpNote{color:#ffe27a;font-weight:800;font-size:.85rem;text-align:center}
+@media (max-width:700px){.sceneWrap{width:min(100%,calc((var(--avH) - 272px)*10/16))}.rulesNote{display:none}}
 .scene{--q:1cqw;position:relative;width:100%;aspect-ratio:16/10;border-radius:calc(1.4*var(--q)) calc(1.4*var(--q)) 0 0;overflow:hidden;background:radial-gradient(ellipse at 50% 110%,#20303a,#0c171f 60%,#060d12)}
 @media (max-width:700px){.scene{--q:1.6cqw;aspect-ratio:10/16}}
 /* teal felt with a padded rail curving along the bottom */
@@ -62,8 +69,8 @@ body{background:#07121a}
 .plate.turn{border-color:#ffe45c;box-shadow:0 0 calc(1.4*var(--q)) #ffe45c}
 .plate .nm{max-width:calc(9*var(--q));overflow:hidden;text-overflow:ellipsis;line-height:1.15}
 /* bottom bar */
-.bar{width:min(100%,calc((100vh - 230px)*1.6));margin:0 auto;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:10px 14px 12px;border-radius:0 0 18px 18px;background:linear-gradient(#0d1c24,#060e13);border-top:3px solid #5a3a22;box-shadow:0 10px 30px #000a}
-@media (max-width:700px){.bar{width:100%;grid-template-columns:1fr}}
+.bar{width:min(100%,calc((var(--avH) - 190px)*1.6));margin:0 auto;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:10px 14px 12px;border-radius:0 0 18px 18px;background:linear-gradient(#0d1c24,#060e13);border-top:3px solid #5a3a22;box-shadow:0 10px 30px #000a}
+@media (max-width:700px){.bar{width:min(100%,calc((var(--avH) - 272px)*10/16));grid-template-columns:1fr;gap:6px;padding:8px 10px 10px}}
 .money{display:flex;gap:8px}
 .box{min-width:96px;border-radius:10px;padding:5px 12px;background:#050b0f;border:1px solid #2a3a44;box-shadow:inset 0 2px 6px #000}
 .box small{display:block;color:#ffe45c;font-weight:800;font-size:.72rem}.box b{color:#fff;font-size:1.05rem}
@@ -95,7 +102,7 @@ body{background:#07121a}
   <div id="seats"></div>
 </div></div>
 <div class="bar"><div class="money" id="money"></div><div class="mid"><div class="chipsRow" id="chipsRow"></div><div class="msgPill" id="msg"></div></div><div class="acts" id="acts"></div></div>
-<p class="muted" style="text-align:center;font-size:.85rem">Place an ante (and an optional Pair Plus bet), then Deal. Look at your three cards and Play (matches your ante) or Fold (you lose the ante and Pair Plus). Pair Plus pays on your hand alone, win or lose against the dealer.</p></main>
+<p class="muted rulesNote" id="rulesNote">Place an ante (and an optional Pair Plus bet), then Deal. Look at your three cards and Play (matches your ante) or Fold (you lose the ante and Pair Plus). Pair Plus pays on your hand alone, win or lose against the dealer.</p></main>
 <script src="common.js"></script><script src="net.js"></script><script>
 let S=null;
 const NAMES=['High Card','Pair','Flush','Straight','Three of a Kind','Straight Flush'];
@@ -108,15 +115,31 @@ function evalHand(cards){
 }
 function cmp(a,b){for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)!==(b[i]||0))return(a[i]||0)-(b[i]||0)}return 0}
 const maxAnte=p=>Math.floor((p.chips-p.pp)/2);
-function start(players){S={players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,avatar:p.avatar||'',chips:1000,ante:25,pp:0,cards:[],state:'',status:'',res:'',net:0})),dealer:[],deck:[],phase:'bet',turn:-1,round:0,msg:'Place your bets, then Deal.'};render()}
-function canDeal(){return S.phase==='bet'&&S.players.some(p=>p.ante>0&&p.ante*2+p.pp<=p.chips)}
+// mode 'house' plays against the dealer; 'pvp' (players only) has no dealer: best hand takes the pot.
+function start(players,o){o=o||{};const pvp=o.mode==='pvp',ante=[10,25,50,100,250].includes(+o.ante)?+o.ante:25;
+  S={mode:pvp?'pvp':'house',tableAnte:ante,pot:0,players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,avatar:p.avatar||'',chips:1000,ante:pvp?ante:25,pp:0,cards:[],state:'',status:'',res:'',net:0})),dealer:[],deck:[],phase:'bet',turn:-1,round:0,
+    msg:pvp?'Players only: everyone antes $'+ante+'. Press Deal to start.':'Place your bets, then Deal.'};render()}
+const isPvp=()=>S&&S.mode==='pvp';
+const pvpIn=p=>p.chips>=S.tableAnte*2;
+function canDeal(){if(S.phase!=='bet')return false;if(isPvp())return S.players.filter(pvpIn).length>=2;return S.players.some(p=>p.ante>0&&p.ante*2+p.pp<=p.chips)}
 function deal(){if(!canDeal())return;S.round++;S.deck=makeDeck();
+  if(isPvp()){S.pot=0;S.players.forEach(p=>{p.status='';p.res='';p.net=0;p.cards=[];p.pp=0;p.ante=S.tableAnte;if(pvpIn(p)){p.chips-=p.ante;S.pot+=p.ante;p.cards=[S.deck.pop(),S.deck.pop(),S.deck.pop()];p.state='deciding'}else p.state='out'});
+    S.dealer=[];S.phase='play';S.turn=-1;return next()}
   S.players.forEach(p=>{p.status='';p.res='';p.net=0;p.cards=[];if(p.ante>0&&p.ante*2+p.pp<=p.chips){p.chips-=p.ante+p.pp;p.cards=[S.deck.pop(),S.deck.pop(),S.deck.pop()];p.state='deciding'}else p.state='out'});
   S.dealer=[S.deck.pop(),S.deck.pop(),S.deck.pop()];S.phase='play';S.turn=-1;next()}
 function next(){let i=S.turn+1;while(i<S.players.length&&S.players[i].state!=='deciding')i++;if(i>=S.players.length){S.turn=-1;return showdown()}S.turn=i;S.msg=S.players[i].name+' is deciding: Play or Fold?';render()}
-function play(){const p=S.players[S.turn];if(p.chips<p.ante)return;p.chips-=p.ante;p.state='played';next()}
+function play(){const p=S.players[S.turn];if(p.chips<p.ante)return;p.chips-=p.ante;if(isPvp())S.pot+=p.ante;p.state='played';next()}
 function fold(){const p=S.players[S.turn];p.state='folded';p.net=-(p.ante+p.pp);p.status='Folded';p.res='lose';next()}
-function showdown(){
+// Players only: the best hand among those who played wins the pot (ties split). If everyone folds, antes go back.
+function showdownPvp(){
+  const inn=S.players.filter(p=>p.state==='played'||p.state==='folded'),played=S.players.filter(p=>p.state==='played'),paid=p=>p.ante*(p.state==='played'?2:1);
+  if(!played.length){inn.forEach(p=>{p.chips+=p.ante;p.net=0;p.status='Everyone folded';p.res='push'});S.pot=0;S.phase='done';S.msg='Everyone folded, so the antes go back. Press Next for another hand.';return render()}
+  let top=null;played.forEach(p=>{const e=evalHand(p.cards);if(!top||cmp(e,top)>0)top=e});
+  const win=played.filter(p=>cmp(evalHand(p.cards),top)===0),share=Math.floor(S.pot/win.length);let rem=S.pot-share*win.length;
+  inn.forEach(p=>{const w=win.includes(p),got=w?share+(rem-->0?1:0):0;p.chips+=got;p.net=got-paid(p);p.status=p.state==='folded'?'Folded':w?(win.length>1?'Split pot':'Wins the pot'):'Lose';p.res=p.net>0?'win':p.net<0?'lose':'push'});
+  S.msg=win.map(p=>p.name).join(' & ')+(win.length>1?' split':' wins')+' the $'+S.pot.toLocaleString()+' pot with '+NAMES[top[0]].toLowerCase()+'. Press Next for another hand.';
+  S.phase='done';render()}
+function showdown(){if(isPvp())return showdownPvp();
   const d=evalHand(S.dealer),q=d[0]>0||d[1]>=12;
   S.players.forEach(p=>{if(p.state!=='played')return;const h=evalHand(p.cards);let pay=0,txt;
     if(!q){pay=p.ante*3;txt='Dealer doesn\'t qualify'}
@@ -126,12 +149,12 @@ function showdown(){
     p.chips+=pay;p.net=pay-p.ante*2-p.pp;p.status=txt;p.res=p.net>0?'win':p.net<0?'lose':'push'});
   S.phase='done';S.msg='Dealer has '+NAMES[d[0]]+(q?'.':', which doesn\'t qualify.')+' Press Next for another hand.';render();
 }
-function nextRound(){if(S.phase!=='done')return;S.players.forEach(p=>{p.cards=[];p.status='';p.res='';p.state='';p.net=0;p.pp=Math.min(p.pp,Math.max(0,p.chips));p.ante=Math.max(0,Math.min(p.ante||25,maxAnte(p)))});S.dealer=[];S.phase='bet';S.msg='Place your bets, then Deal.';render()}
+function nextRound(){if(S.phase!=='done')return;S.players.forEach(p=>{p.cards=[];p.status='';p.res='';p.state='';p.net=0;p.pp=Math.min(p.pp,Math.max(0,p.chips));p.ante=isPvp()?S.tableAnte:Math.max(0,Math.min(p.ante||25,maxAnte(p)))});S.dealer=[];S.pot=0;S.phase='bet';S.msg=isPvp()?'Everyone antes $'+S.tableAnte+'. Press Deal for the next hand.':'Place your bets, then Deal.';render()}
 function onAction(seat,a){
   if(!S||seat<0)return;const p=S.players[seat];
-  if(a.a==='bet'&&S.phase==='bet'){const k=a.k==='pp'?'pp':'ante',d=+a.d||0;
+  if(a.a==='bet'&&S.phase==='bet'&&!isPvp()){const k=a.k==='pp'?'pp':'ante',d=+a.d||0;
     if(a.d===0){p.ante=0;p.pp=0}else if(k==='pp')p.pp=Math.max(0,Math.min(p.chips-p.ante*2,p.pp+d));else p.ante=Math.max(0,Math.min(maxAnte(p),p.ante+d));render()}
-  if(a.a==='rebuy'&&S.phase==='bet'&&p.chips<10){p.chips=1000;p.ante=25;p.pp=0;render()}
+  if(a.a==='rebuy'&&S.phase==='bet'&&(isPvp()?!pvpIn(p):p.chips<10)){p.chips=1000;p.ante=isPvp()?S.tableAnte:25;p.pp=0;render()}
   if(a.a==='deal')deal();
   if(a.a==='next')nextRound();
   if(S.phase==='play'&&seat===S.turn){if(a.a==='play')play();if(a.a==='fold')fold()}
@@ -160,9 +183,12 @@ function sfx(){if(!S)return;const me=Net.mySeat(),mp=S.players[me];
 function render(){sfx();
   const me=Net.mySeat(),N=S.players.length,tall=matchMedia('(max-width:700px)').matches,pos=(tall?SLOTS_T:SLOTS)[Math.min(4,N)]||SLOTS[4];
   if(S.round!==seenRound){seenRound=S.round;seen=new Set()}
+  const pvp=isPvp();$('scene').classList.toggle('pvp',pvp);
+  $('rulesNote').textContent=pvp?'Players only: everyone antes the same amount. Look at your cards, then Play (bet the ante again) or Fold. The best hand among the players who play takes the whole pot; ties split it.':'Place an ante (and an optional Pair Plus bet), then Deal. Look at your three cards and Play (matches your ante) or Fold (you lose the ante and Pair Plus). Pair Plus pays on your hand alone, win or lose against the dealer.';
   // Dealer
   const dShow=S.phase==='done'&&S.dealer.length&&S.dealer[0];
-  $('dealer').innerHTML=S.dealer.length?`<div class="cards3" style="left:50%;top:calc(4%*1 + 7.8*var(--q) + 2%)">${S.dealer.map((c,i)=>card(dShow?c:null,'d'+i+(dShow?c.r+c.s:''),i*4,0)).join('')}</div>
+  if(pvp)$('dealer').innerHTML=`<div class="potBox"><span class="pv">🏆 Pot $${(S.pot||0).toLocaleString()}</span><small>PLAYERS ONLY · BEST HAND TAKES THE POT</small></div>`;
+  else $('dealer').innerHTML=S.dealer.length?`<div class="cards3" style="left:50%;top:calc(4%*1 + 7.8*var(--q) + 2%)">${S.dealer.map((c,i)=>card(dShow?c:null,'d'+i+(dShow?c.r+c.s:''),i*4,0)).join('')}</div>
     <div class="hlabel${dShow?'':' '}" style="left:50%;top:4%">${dShow?'Dealer · '+NAMES[evalHand(S.dealer)[0]]:'Dealer'}</div>`:'<div class="hlabel" style="left:50%;top:14%">Dealer</div>';
   // Players
   let html='';
@@ -183,23 +209,28 @@ function render(){sfx();
   const tot=mp?(S.phase==='bet'?mp.ante+mp.pp:(mp.state==='out'?0:mp.ante+mp.pp+(mp.state==='played'?mp.ante:0))):0;
   $('money').innerHTML=mp?`<div class="box"><small>Balance</small><b>$${mp.chips.toLocaleString()}</b></div><div class="box"><small>Total Bet</small><b>$${tot.toLocaleString()}</b></div>`:'<div class="box"><small>Watching</small><b>—</b></div>';
   const cr=$('chipsRow');
-  if(betting){cr.innerHTML=`<div class="target" role="group" aria-label="Bet on"><button data-t="ante" class="${betTarget==='ante'?'on':''}">Ante $${mp.ante}</button><button data-t="pp" class="${betTarget==='pp'?'on':''}">Pair Plus $${mp.pp}</button></div>`+
+  if(betting&&pvp)cr.innerHTML=`<div class="pvpNote">${pvpIn(mp)?'Ante $'+S.tableAnte+' each · Play bet $'+S.tableAnte:'You need $'+(S.tableAnte*2)+' to sit in. Rebuy to keep playing.'}</div>`;
+  else if(betting){cr.innerHTML=`<div class="target" role="group" aria-label="Bet on"><button data-t="ante" class="${betTarget==='ante'?'on':''}">Ante $${mp.ante}</button><button data-t="pp" class="${betTarget==='pp'?'on':''}">Pair Plus $${mp.pp}</button></div>`+
       [[5,'#d63a3a'],[25,'#1f8a4c'],[100,'#222'],[500,'#6b3fa0']].map(([v,c])=>`<button class="cbtn" style="--c:${c}" data-v="${v}" aria-label="Add ${v}"><b>${v}</b></button>`).join('');
     cr.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{betTarget=b.dataset.t;render()});
     cr.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>Net.act({a:'bet',k:betTarget,d:+b.dataset.v}))}
   else cr.innerHTML='';
-  $('msg').textContent=(me<0?'You are watching. ':'')+(S.phase==='play'&&S.turn===me?'Your turn: Play or Fold?':S.msg);
+  $('msg').textContent=(me<0?'You are watching. ':'')+(S.phase==='play'&&S.turn===me?'Your turn: Play or Fold?':pvp&&S.phase==='bet'&&S.players.filter(pvpIn).length<2?'Players only needs at least 2 players with chips.':S.msg);
   const acts=$('acts');acts.innerHTML='';const ab=(t,cls,a,dis)=>{const b=document.createElement('button');b.className='ab '+cls;b.textContent=t;b.disabled=!!dis;b.onclick=()=>Net.act(a);acts.append(b)};
   if(mp){
-    if(S.phase==='bet'){if(mp.chips<10)ab('Rebuy $1,000','gold',{a:'rebuy'});ab('Clear','dim',{a:'bet',d:0},!(mp.ante||mp.pp));ab('Deal','go',{a:'deal'},!canDeal())}
+    if(S.phase==='bet'&&pvp){if(!pvpIn(mp))ab('Rebuy $1,000','gold',{a:'rebuy'});ab('Deal','go',{a:'deal'},!canDeal())}
+    else if(S.phase==='bet'){if(mp.chips<10)ab('Rebuy $1,000','gold',{a:'rebuy'});ab('Clear','dim',{a:'bet',d:0},!(mp.ante||mp.pp));ab('Deal','go',{a:'deal'},!canDeal())}
     if(S.phase==='play'){const t=S.turn===me;ab('Play $'+mp.ante,'go',{a:'play'},!t||mp.chips<mp.ante);ab('Fold','stop',{a:'fold'},!t)}
     if(S.phase==='done')ab('Next hand','go',{a:'next'});
   }
   Net.sync();
 }
 addEventListener('resize',()=>{if(S)render()});
+const tcRow=(t,d,c)=>`<div class="gsRow"><div><b>${t}</b><small>${d}</small></div>${c}</div>`;
 Net.init({game:'three-card',title:'Three Card Poker',min:1,max:4,
-  onStart:players=>start(players),onAction,getState:()=>S,
+  extra:`<div class="gs"><h3>Game settings</h3>${tcRow('Game mode','Play against the dealer, or players only: no dealer, the best hand takes the pot (2+ players)','<select data-opt="mode" aria-label="Game mode"><option value="house">Vs dealer (house)</option><option value="pvp">Players only (no dealer)</option></select>')}
+    ${tcRow('Ante (players only)','Everyone antes this much each hand; the Play bet is the same','<select data-opt="ante" aria-label="Ante">'+[10,25,50,100,250].map(v=>`<option value="${v}"${v===25?' selected':''}>$${v}</option>`).join('')+'</select>')}</div>`,
+  onStart:(players,o)=>start(players,o),onAction,getState:()=>S,
   onState:s=>{S=s;render()},onResume:s=>{S=s;S.players.forEach(p=>{if(p.pp==null)p.pp=0});render()},
   // Hide the deck, the dealer's hand until showdown, and other players' cards until showdown.
   redact:(s,seat)=>{s.deck=[];if(s.phase!=='done'){s.dealer=s.dealer.map(()=>null);s.players.forEach((p,i)=>{if(i!==seat)p.cards=p.cards.map(()=>null)})}return s}});

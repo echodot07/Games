@@ -25,6 +25,38 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .wide{width:100%;display:block}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .wrap{max-width:1200px;margin:auto;padding:20px 16px}
+/* Screen fitting: --avH is the height left under the header. The header and dock sizes are set by net.js. */
+:root{--topH:64px;--dockW:0px;--avH:calc(100dvh - var(--topH))}
+body.docked{padding-right:var(--dockW)}body.docked .top{margin-right:calc(-1 * var(--dockW))}
+.gdock{position:fixed;top:var(--topH);right:0;bottom:0;width:300px;z-index:4;display:flex;flex-direction:column;gap:10px;padding:10px 12px 12px 4px}
+.gdock[hidden]{display:none}
+.gdock>*{background:linear-gradient(165deg,#221c3cf2,#1a1630f2);border:1px solid #3d3460;border-radius:16px;padding:12px;box-shadow:0 10px 30px #0004}
+.gdock .chatBox{flex:1;min-height:0}.gdock .chatX{display:none}
+.gdHead{display:flex;align-items:center;justify-content:space-between;gap:8px}.gdHead small{display:block;color:var(--muted);font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.1em}.gdHead b{font-size:1.25rem;letter-spacing:.12em;color:var(--accent)}
+.gdHead .ghost{padding:7px 10px;font-size:.8rem}
+.gdMembers{display:flex;flex-direction:column;gap:4px;margin-top:10px;max-height:24vh;overflow:auto}
+.gdm{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.86rem}.gdm .av{flex:none;width:24px;height:24px;font-size:.7rem}.gdm .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gdm i{width:8px;height:8px;border-radius:50%;background:#2fb36b;box-shadow:0 0 6px #2fb36b}.gdm.off{opacity:.5}.gdm.off i{background:#777;box-shadow:none}
+/* Chat button in the header (narrow screens) with a drop-down sheet */
+.chatBtn.inHead{position:relative;left:auto;bottom:auto;z-index:auto;width:40px;height:40px;border-radius:12px;font-size:1.05rem;box-shadow:none;display:inline-grid;place-items:center;padding:0}
+.chatBtn.inHead[hidden]{display:none}
+.chatBtn.inHead .chatPeek{left:auto;right:0;bottom:auto;top:calc(100% + 8px);z-index:9002}
+.top~.chatBox.floating,body>.chatBox.floating{top:calc(var(--topH) + 8px);bottom:auto;left:auto;right:12px;width:min(360px,calc(100vw - 24px));height:min(460px,calc(var(--avH) - 24px))}
+/* Phones: one-row header */
+@media (max-width:700px){
+  .top{min-height:0;padding:6px 10px;gap:8px;flex-wrap:nowrap}
+  .brand{font-size:0;gap:0;flex:none}.brand i{display:none}
+  .top a.home img{width:30px;height:30px;border-radius:9px}
+  .top .row{flex-wrap:nowrap;gap:5px;flex:none}
+  .top .row>.ghost,.top .row>.back,.top .row>button{padding:7px 9px;font-size:.78rem;border-radius:10px}
+  .netchip{padding:4px 8px!important}.netchip .ncOn,.netchip .av{display:none}
+  .top a.back{font-size:0!important}.top a.back::before{content:"← Menu";font-size:.78rem}
+  #newGame{font-size:0!important}#newGame::before{content:"Lobby";font-size:.78rem}
+  .sfxBtn,.chatBtn.inHead{width:34px!important;height:34px;padding:0!important}
+  .wrap{padding:10px 8px}
+  body>.chatBox.floating{left:8px;right:8px;width:auto}
+}
+@media (max-width:430px){.top a.back::before{content:"←";font-size:1rem}}
 .panel{background:linear-gradient(165deg,#221c3cf2,#1a1630f2);border:1px solid #3d3460;border-radius:16px;padding:16px;box-shadow:0 10px 30px #0004,inset 0 1px 0 #ffffff0d}
 .eyebrow{text-transform:uppercase;color:var(--muted);font-size:.74rem;font-weight:900;letter-spacing:.12em}
 .msg{color:#d8d2e8;line-height:1.45;min-height:1.5em;text-align:center;margin:12px 0;font-weight:600}

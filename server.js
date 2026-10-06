@@ -234,6 +234,25 @@ app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] })
 
 // ---- Rooms ----
 const rooms = new Map();
+// Rooms (members, settings, chat and the latest game state) are saved to disk so a restart or deploy
+// doesn't end games: players reconnect, or reload the page, and carry on where they left off.
+const ROOMS_FILE = path.join(__dirname, '.rooms.json');
+const SAVED_FIELDS = ['code', 'game', 'host', 'friendsOnly', 'private', 'maxPlayers', 'members', 'started', 'state', 'views', 'chat'];
+let roomsTimer = null;
+function roomsJson() { return JSON.stringify({ savedAt: Date.now(), rooms: [...rooms.values()].map(r => Object.fromEntries(SAVED_FIELDS.map(k => [k, r[k] ?? null]))) }) }
+// At most one write a second, even while a host is sending many updates.
+function saveRooms() { if (roomsTimer) return; roomsTimer = setTimeout(() => { roomsTimer = null; fs.writeFile(ROOMS_FILE + '.tmp', roomsJson(), err => { if (!err) fs.rename(ROOMS_FILE + '.tmp', ROOMS_FILE, () => {}) }) }, 1000) }
+function saveRoomsNow() { clearTimeout(roomsTimer); roomsTimer = null; try { fs.writeFileSync(ROOMS_FILE, roomsJson()) } catch (e) { console.error('Could not save rooms:', e.message) } }
+{
+  const saved = readJson(ROOMS_FILE);
+  if (saved && Array.isArray(saved.rooms) && Date.now() - (saved.savedAt || 0) < EMPTY_ROOM_MS) {
+    // Everyone is offline right after a restart; rooms nobody comes back to expire as usual.
+    for (const s of saved.rooms) if (s && s.code && GAMES.has(s.game) && Array.isArray(s.members) && s.members.length)
+      rooms.set(s.code, { ...s, conns: new Map(), emptySince: Date.now(), hostTimer: null, restored: true });
+    if (rooms.size) console.log('Restored ' + rooms.size + ' room(s) from the last run.');
+  }
+}
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { saveRoomsNow(); process.exit(0) });
 function newCode() {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let c;
@@ -273,19 +292,20 @@ function migrateHost(room) {
   const next = room.members.find(m => m.id !== room.host && isOnline(room, m.id));
   if (!next) return;
   room.host = next.id;
-  broadcastRoom(room);
+  broadcastRoom(room); saveRooms();
   if (room.started && room.state) toUser(room, next.id, { t: 'resume', state: room.state });
 }
 function removeMember(room, uid) {
   room.members = room.members.filter(m => m.id !== uid);
   for (const ws of room.conns.get(uid) || []) if (ws.room === room) ws.room = null;
   room.conns.delete(uid);
+  saveRooms();
   if (!room.members.length) { rooms.delete(room.code); return }
   if (room.host === uid) migrateHost(room);
   broadcastRoom(room);
 }
 setInterval(() => {
-  for (const room of rooms.values()) if (room.emptySince && Date.now() - room.emptySince > EMPTY_ROOM_MS) rooms.delete(room.code);
+  for (const room of rooms.values()) if (room.emptySince && Date.now() - room.emptySince > EMPTY_ROOM_MS) { rooms.delete(room.code); saveRooms() }
 }, 60e3);
 
 // ---- WebSocket ----
@@ -312,7 +332,7 @@ wss.on('connection', ws => {
         if (!GAMES.has(msg.game)) return send(ws, { t: 'error', msg: 'Unknown game.' });
         detach(ws);
         const r = { code: newCode(), game: msg.game, host: uid, friendsOnly: !!msg.friendsOnly, members: [{ id: uid, name: ws.user.name, avatar: ws.user.avatar }], conns: new Map(), started: false, state: null, views: null, emptySince: null };
-        rooms.set(r.code, r);
+        rooms.set(r.code, r); saveRooms();
         attach(r, ws);
         send(ws, { t: 'chatlog', list: [] });
         broadcastRoom(r);
@@ -330,6 +350,9 @@ wss.on('connection', ws => {
         if (ws.room !== r) { detach(ws); attach(r, ws) }
         send(ws, { t: 'chatlog', list: r.chat || [] });
         broadcastRoom(r);
+        saveRooms();
+        if (r.started && r.host !== uid && !isOnline(r, r.host) && !r.hostTimer)
+          r.hostTimer = setTimeout(() => { r.hostTimer = null; if (!isOnline(r, r.host)) migrateHost(r) }, HOST_GRACE_MS);
         if (r.started && r.state) {
           if (r.host === uid) { clearTimeout(r.hostTimer); send(ws, { t: 'resume', state: r.state }) }
           else send(ws, { t: 'state', s: viewFor(r, uid) });
@@ -347,6 +370,7 @@ wss.on('connection', ws => {
         const m = { id: uid, name: ws.user.name, avatar: ws.user.avatar, text, ts: now };
         room.chat = (room.chat || []).concat(m).slice(-60);
         for (const mem of room.members) toUser(room, mem.id, { t: 'chat', m });
+        saveRooms();
         break;
       }
       case 'settings':
@@ -354,7 +378,7 @@ wss.on('connection', ws => {
         if ('friendsOnly' in msg) room.friendsOnly = !!msg.friendsOnly;
         if ('private' in msg) room.private = !!msg.private;
         if ('maxPlayers' in msg) { const n = Math.round(Number(msg.maxPlayers)); room.maxPlayers = n >= 1 && n <= MAX_MEMBERS ? n : null }
-        broadcastRoom(room);
+        broadcastRoom(room); saveRooms();
         break;
       case 'privacy':
         if (!isHost) return;
@@ -367,12 +391,12 @@ wss.on('connection', ws => {
       case 'start':
         if (!isHost) return;
         room.started = true; room.state = null; room.views = null;
-        broadcastRoom(room);
+        broadcastRoom(room); saveRooms();
         break;
       case 'lobby':
         if (!isHost) return;
         room.started = false; room.state = null; room.views = null;
-        broadcastRoom(room);
+        broadcastRoom(room); saveRooms();
         break;
       case 'action':
         if (!room || !room.started) return;
@@ -384,6 +408,7 @@ wss.on('connection', ws => {
         room.state = msg.full;
         room.views = msg.views || null;
         for (const m of room.members) if (m.id !== uid) toUser(room, m.id, { t: 'state', s: viewFor(room, m.id) });
+        saveRooms();
         break;
     }
   });

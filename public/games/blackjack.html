@@ -3,8 +3,10 @@ body::before{display:none}
 body{background:#0a1633}
 .top{background:#081026}
 .wrap{max-width:1240px;padding-top:12px}
-.sceneWrap{container-type:inline-size;width:min(100%,calc((100vh - 230px)*1.33));margin:0 auto}
-@media (max-width:700px){.sceneWrap{width:100%}}
+.sceneWrap{container-type:inline-size;width:min(100%,calc((var(--avH) - 218px)*1.333));margin:0 auto}
+main.wrap{padding-top:10px;padding-bottom:8px}
+.rulesNote{text-align:center;font-size:.78rem;margin:6px 0 0}
+@media (max-width:700px){.sceneWrap{width:min(100%,calc((var(--avH) - 252px)*10/18.1))}.rulesNote{display:none}}
 .scene{--q:1cqw;--dz:25%;position:relative;width:100%;aspect-ratio:16/12;border-radius:calc(1.4*var(--q)) calc(1.4*var(--q)) 0 0;overflow:hidden;background:radial-gradient(ellipse at 50% 120%,#1b3a86,#0d1d4a 55%,#081230)}
 @media (max-width:700px){.scene{--q:1.6cqw;--dz:17%;aspect-ratio:10/18.1}}
 /* dealer area above the table */
@@ -72,8 +74,8 @@ body{background:#0a1633}
 .hand.cur .bubble{background:radial-gradient(circle at 40% 30%,#ffe27a,#e09a12 70%);color:#3a2000}
 .hand .rpill{position:absolute;left:50%;bottom:calc(100% + 2.4*var(--q));transform:translateX(-50%);z-index:40}
 /* bottom bar */
-.bar{width:min(100%,calc((100vh - 230px)*1.33));margin:0 auto;display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:12px;padding:10px 14px 12px;border-radius:0 0 18px 18px;background:linear-gradient(#10275c,#081433);border-top:3px solid #c07a3a;box-shadow:0 10px 30px #000a}
-@media (max-width:700px){.bar{width:100%;grid-template-columns:auto 1fr;grid-template-areas:"me me" "chips chips" "lobby acts"}.bar .meArea{grid-area:me}.bar .chipsRow{grid-area:chips;justify-content:center}.bar .lobby{grid-area:lobby}.bar .acts{grid-area:acts}.bar .gap{display:none}}
+.bar{width:min(100%,calc((var(--avH) - 218px)*1.333));margin:0 auto;display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:12px;padding:10px 14px 12px;border-radius:0 0 18px 18px;background:linear-gradient(#10275c,#081433);border-top:3px solid #c07a3a;box-shadow:0 10px 30px #000a}
+@media (max-width:700px){.bar{width:min(100%,calc((var(--avH) - 252px)*10/18.1));gap:6px 8px;padding:8px 10px 10px;grid-template-columns:auto 1fr;grid-template-areas:"me me" "chips chips" "lobby acts"}.lobby i{width:40px;height:40px;font-size:1.2rem}.cbtn{width:34px;height:34px}.chipsRow{gap:4px}.meAv{width:38px;height:38px}.msgPill{min-width:0;font-size:.8rem}.bar .meArea{grid-area:me}.bar .chipsRow{grid-area:chips;justify-content:center}.bar .lobby{grid-area:lobby}.bar .acts{grid-area:acts}.bar .gap{display:none}}
 .lobby{display:flex;flex-direction:column;align-items:center;gap:2px;color:#fff;font-weight:900;font-size:.8rem;text-decoration:none}
 .lobby i{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:1.6rem;background:radial-gradient(circle at 40% 30%,#8ff09a,#1f9d45 60%,#0e6a2b);border:3px solid #d6f5da;box-shadow:0 4px 0 #0008}
 .chipsRow{display:flex;align-items:center;gap:6px}
@@ -97,6 +99,22 @@ body{background:#0a1633}
 .rb:disabled{cursor:default;opacity:.35}
 .rb.on i{box-shadow:0 0 0 3px #2fb36b,0 0 14px #2fb36b}
 .gap{min-width:0}
+.playActs{display:flex;gap:12px;align-items:flex-end;justify-content:center;animation:paIn .25s ease-out}.playActs[hidden]{display:none}
+@keyframes paIn{from{opacity:0;transform:translateY(10px)}}
+.pa{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;padding:0;color:#fff;font-weight:900;font-size:.82rem;cursor:pointer}
+.pa i{font-style:normal;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font-size:1.2rem;border:3px solid #fff;box-shadow:0 4px 0 #0008;transition:transform .12s;background:radial-gradient(circle at 40% 30%,#8cc4ff,#2a6fd6 60%,#16408f)}
+.pa.big i{width:72px;height:72px;font-size:1.9rem;border-width:4px;animation:paPulse 1.4s ease-in-out infinite}
+.pa.big{font-size:1rem;letter-spacing:.04em}
+.pa.hit i{background:radial-gradient(circle at 40% 30%,#9df0b0,#1f9d45 60%,#0e6a2b);box-shadow:0 5px 0 #0008,0 0 22px #2fd06b88}
+.pa.stand i{background:radial-gradient(circle at 40% 30%,#ffb3b3,#d63a3a 60%,#8f1b1b);box-shadow:0 5px 0 #0008,0 0 22px #ff5a5a88}
+.pa.gold i{background:radial-gradient(circle at 40% 30%,#ffe9a8,#e09a12 60%,#9a6300);color:#3a2000}
+.pa:hover:not(:disabled) i{transform:translateY(-4px)}.pa:disabled{opacity:.3;cursor:default}.pa:disabled i{animation:none}
+@keyframes paPulse{50%{transform:scale(1.06)}}
+.meArea.turn .meTag{display:none}
+/* On your turn the rail is lobby | play buttons (centered) | deal buttons */
+.bar.turn{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.bar.turn .chipsRow{display:none}.bar.turn .lobby{justify-self:start}.bar.turn .acts{justify-self:end}
+@media (max-width:700px){.bar.turn{grid-template-columns:auto 1fr}}
+@media (max-width:700px){.pa.big i{width:58px;height:58px;font-size:1.5rem}.pa i{width:40px;height:40px}.playActs{gap:9px}}
 .flash{position:fixed;inset:0;z-index:9999;pointer-events:none;animation:flash .7s ease-out forwards}.flash.win{background:#22e06a}.flash.lose{background:#ff2a2a}
 @keyframes flash{0%{opacity:0}15%{opacity:.38}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.flash{animation-duration:.3s}}
@@ -115,8 +133,8 @@ body{background:#0a1633}
   <div id="seats"></div>
   </div>
 </div></div>
-<div class="bar"><a class="lobby" href="/"><i>⌂</i>Lobby</a><div class="chipsRow" id="chipsRow"></div><div class="meArea"><div class="meTag" id="meTag"></div><div class="msgPill" id="msg"></div></div><div class="acts" id="acts"></div></div>
-<p class="muted" style="text-align:center;font-size:.85rem">Dealer stands on all 17s. Blackjack pays 3:2. J, Q and K count 10; an ace counts 11 or 1. Split any pair of matching cards. Everyone presses Deal (Ready) before each deal and Next before each new round. Keys: H hit, S stand, D double, P split, Enter ready.</p></main>
+<div class="bar"><a class="lobby" href="/"><i>⌂</i>Lobby</a><div class="chipsRow" id="chipsRow"></div><div class="meArea" id="meArea"><div class="meTag" id="meTag"></div><div class="msgPill" id="msg"></div><div class="playActs" id="playActs" hidden></div></div><div class="acts" id="acts"></div></div>
+<p class="muted rulesNote">Dealer stands on all 17s. Blackjack pays 3:2. J, Q and K count 10; an ace counts 11 or 1. Split any pair of matching cards. Everyone presses Deal (Ready) before each deal and Next before each new round. Keys: H hit, S stand, D double, P split, Enter ready.</p></main>
 <script src="common.js"></script><script src="net.js"></script><script src="vendor/three.min.js"></script><script src="dealer3d.js"></script><script>
 let S=null,shownOver=false;
 // Aces count 11, or 1 when 11 would bust. J, Q and K count 10.
@@ -275,11 +293,11 @@ function render(){sfx();
   const myTurn=live&&S.phase==='play'&&S.turn===me,h=myTurn?mp.hands[mp.hi]:null,readyPhase=live&&['bet','done'].includes(S.phase);
   const B=[
     ['clear','Clear','pink','✕',betting&&mp.bet>0,{a:'bet',d:0}],
-    ['ready',S.phase==='done'?(mp&&mp.ready?'Ready ✓':'Next'):(mp&&mp.ready?'Ready ✓':'Deal'),'green',S.phase==='done'?'»':'▶',readyPhase,{a:'ready'}],
-    ['split','Split','','⇆',myTurn&&canSplit(mp),{a:'split'}],
-    ['hit','Hit','','+',myTurn,{a:'hit'}],
-    ['stand','Stand','pink','✋',myTurn,{a:'stand'}],
-    ['double','Double','gold','×2',myTurn&&h.cards.length===2&&mp.chips>=h.bet,{a:'double'}]];
+    ['ready',S.phase==='done'?(mp&&mp.ready?'Ready ✓':'Next'):(mp&&mp.ready?'Ready ✓':'Deal'),'green',S.phase==='done'?'»':'▶',readyPhase,{a:'ready'}]];
+  // On your turn the play buttons sit in the middle of the rail: Hit and Stand big, Split and Double beside them.
+  const P=[['split','Split','','⇆',myTurn&&canSplit(mp),{a:'split'}],['hit','Hit','big hit','+',myTurn,{a:'hit'}],['stand','Stand','big stand','✋',myTurn,{a:'stand'}],['double','Double','gold','×2',myTurn&&h.cards.length===2&&mp.chips>=h.bet,{a:'double'}]];
+  const pa=$('playActs'),pk=myTurn?mp.hi+':'+h.cards.length+':'+canSplit(mp):'';$('meArea').classList.toggle('turn',myTurn);document.querySelector('.bar').classList.toggle('turn',myTurn);
+  if(pa.dataset.k!==pk){pa.dataset.k=pk;pa.hidden=!myTurn;pa.innerHTML=myTurn?P.map(([k,t,cls,ic,en])=>`<button class="pa ${cls}" data-k="${k}" ${en?'':'disabled'} title="${t} (${k[0].toUpperCase()})"><i>${ic}</i>${t}</button>`).join(''):'';pa.querySelectorAll('[data-k]').forEach((b,j)=>b.onclick=()=>Net.act(P[j][5]))}
   $('acts').innerHTML=B.map(([k,t,cls,ic,en])=>`<button class="rb ${cls}${k==='ready'&&mp&&mp.ready?' on':''}" data-k="${k}" ${en?'':'disabled'}><i>${ic}</i>${t}</button>`).join('');
   $('acts').querySelectorAll('[data-k]').forEach((b,j)=>b.onclick=()=>Net.act(B[j][5]));
   if(S.phase==='over'&&!shownOver){shownOver=true;modal(`<h2>Game over</h2><p>Everyone at the table is out of chips.</p>${Net.isHost?'<button class="primary wide" id="again">New game (everyone gets 1,000)</button>':'<p class="muted">Waiting for the host to start a new game…</p>'}<a class="ghost wide" href="/">Back to menu</a>`);const ag=$('again');if(ag)ag.onclick=()=>{closeModal();Net.act({a:'again'})}}
@@ -308,7 +326,7 @@ function animateDealer(xs){
   if(S.phase==='done'&&lastPhase!=='done'){const dv=val(S.dealer);let w=0,l=0;S.players.forEach(p=>p.hands.forEach(h=>{if(h.res==='lose')w++;else if(h.res==='win'||h.res==='bj')l++}));DL.mood(dv>21||l>w?'surprised':'happy')}
   lastPhase=S.phase;
 }
-addEventListener('keydown',e=>{if(!S||e.target.closest('input,textarea')||document.querySelector('.modal-back'))return;const k={h:'hit',s:'stand',d:'double',p:'split',enter:'ready'}[e.key.toLowerCase()];if(!k)return;const b=document.querySelector(`#acts [data-k="${k}"]`);if(b&&!b.disabled){e.preventDefault();b.click()}});
+addEventListener('keydown',e=>{if(!S||e.target.closest('input,textarea')||document.querySelector('.modal-back'))return;const k={h:'hit',s:'stand',d:'double',p:'split',enter:'ready'}[e.key.toLowerCase()];if(!k)return;const b=document.querySelector(`#acts [data-k="${k}"],#playActs [data-k="${k}"]`);if(b&&!b.disabled){e.preventDefault();b.click()}});
 addEventListener('resize',()=>{if(S)render()});
 Net.init({game:'blackjack',title:'Blackjack',min:1,max:5,
   onStart:players=>start(players),onAction,getState:()=>S,

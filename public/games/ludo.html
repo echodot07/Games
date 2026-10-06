@@ -31,6 +31,11 @@
 .plist .p span{flex:1;font-weight:700}.plist small{color:var(--muted)}
 .die{display:grid;place-items:center;height:130px;margin:6px 0;border-radius:14px;background:radial-gradient(circle,#2a2346,#171326);box-shadow:inset 0 0 0 2px var(--ring,#514969)}
 .die.roll{animation:spin .4s}@keyframes spin{from{transform:rotate(-200deg) scale(.6)}}
+/* Fit to screen: sizes come from --avH (height under the header) */
+@media (max-width:900px){.layout{grid-template-columns:1fr!important}}
+main.wrap{padding-top:8px;padding-bottom:0}
+.layout{grid-template-columns:minmax(0,min(640px,calc(var(--avH) - 80px))) 300px}
+@media (max-width:900px){.layout{gap:8px}.stage{width:min(100%,calc(var(--avH) - 260px));margin:0 auto;padding-bottom:18px}.layout>aside>.panel:nth-child(2){order:-1}.layout>aside>.panel:last-child{display:none}}
 </style></head><body>
 <header class="top"><div class="brand"><i>🎲</i> Ludo</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="pshade" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".35" stop-color="#fff" stop-opacity=".05"/><stop offset=".75" stop-color="#000" stop-opacity=".15"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient><radialGradient id="phead" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".35" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient></defs></svg>

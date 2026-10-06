@@ -23,6 +23,9 @@ canvas.mine{cursor:crosshair}
 .power{position:relative;height:16px;background:#1a130d;border:1px solid #4a3a28;border-radius:9px;margin-top:14px;overflow:hidden;box-shadow:inset 0 2px 6px #000}.power i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5fd39a,#f8bd59,#ff6b6b);box-shadow:0 0 12px #f8bd5988}
 .power::after{content:"POWER";position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:.62rem;font-weight:900;letter-spacing:.14em;color:#ffffff88}
 .msg{color:#f3e6cc}
+/* Fit to screen: sizes come from --avH (height under the header) */
+main.wrap{max-width:min(1200px,calc((var(--avH) - 330px)*1000/560 + 32px));padding-top:6px;padding-bottom:4px}
+@media (max-width:700px){main.wrap{max-width:none}}
 </style></head><body>
 <header class="top"><div class="brand"><i>8</i> 8 Ball Pool</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
 <main class="wrap"><div class="lamp" aria-hidden="true"></div><div class="players" id="players"></div><div class="turnbar" id="turnbar"></div>

@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>World Monopoly</title><link rel="stylesheet" href="common.css"><style>
-.layout{display:grid;grid-template-columns:250px minmax(0,calc(100vh - 92px)) 280px;gap:16px;justify-content:center;align-items:start}
+.layout{display:grid;grid-template-columns:250px minmax(0,calc(var(--avH) - 30px)) 280px;gap:16px;justify-content:center;align-items:start}
 .side{display:flex;flex-direction:column;gap:12px;position:sticky;top:10px}
 .side .panel{padding:14px}
 .chatPanel{height:min(44vh,420px);display:flex;flex-direction:column}.chatPanel #chatBox{flex:1}
@@ -12,8 +12,10 @@
 @media (max-width:1300px){.layout{grid-template-columns:minmax(0,1fr) 280px}.layout>.side.left{grid-column:1/-1;grid-row:2;flex-direction:row;flex-wrap:wrap;position:static}.layout>.side.left>*{flex:1;min-width:260px}}
 @media (max-width:900px){.layout{grid-template-columns:1fr}.side{position:static}.layout>.side.left{order:3;grid-row:auto}.feed{max-height:40vh}}
 /* Bigger flags, bigger tokens, clearer ownership and buildings */
-.tc .flag{width:2.5em;height:1.65em;border-radius:3px;box-shadow:0 2px 4px #0009,0 0 0 1px #0006}
-.board.huge .tc .flag{width:2.1em;height:1.4em}
+.tc .flag{width:4em;height:2.65em;border-radius:3px;box-shadow:0 2px 4px #0009,0 0 0 1px #0006}
+.board.huge .tc .flag{width:3.3em;height:2.2em}.board.small .tc .flag{width:3.4em;height:2.25em}
+/* Owner tint sits under the city name and flag so they stay readable */
+.tile.owned .tc{position:relative;z-index:2}
 .tile.owned{box-shadow:inset 0 0 0 3px var(--own),inset 0 0 14px color-mix(in srgb,var(--own) 55%,transparent);isolation:isolate}
 .tile.owned::before{content:"";position:absolute;inset:0;background:var(--own);opacity:.3;pointer-events:none;z-index:1}
 .tc small.own{background:var(--own);color:#fff;border-radius:999px;padding:1px 6px;font-weight:900;text-shadow:0 1px 2px #0009;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:0 1px 3px #0007}
@@ -34,6 +36,34 @@
 .tile.pick:hover{filter:brightness(1.5);transform:scale(1.08);z-index:5}
 .pickbar{background:linear-gradient(90deg,#1ec8e6,#7a5cff);color:#fff;font-weight:900;border-radius:12px;padding:8px 14px;box-shadow:0 6px 20px #1ec8e655;animation:hlp 1s ease-in-out infinite alternate}
 .tradeAny{margin-top:10px}
+/* Big dice roll over the board */
+.diceOv{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;pointer-events:none;border-radius:14px;background:radial-gradient(circle,#0b0914e6 30%,#0b091400 72%)}
+.diceOv.show{display:flex;animation:dOvIn .2s ease-out}.diceOv.fade{animation:dOvOut .45s ease-in forwards}
+@keyframes dOvIn{from{opacity:0}}@keyframes dOvOut{to{opacity:0}}
+.dOvSum{min-height:64px;display:flex;flex-direction:column;align-items:center}
+.dOvSum b{display:grid;place-items:center;min-width:64px;height:64px;padding:0 14px;border-radius:20px;background:linear-gradient(#ffe38a,#f0b429);color:#3a2600;font-size:2.2rem;font-weight:900;box-shadow:0 8px 24px #000a,0 0 0 4px #fff;animation:sumPop .35s cubic-bezier(.3,1.6,.5,1)}
+.dOvSum em{margin-top:8px;font-style:normal;font-weight:900;color:#fff;background:#e5484d;border-radius:999px;padding:4px 14px;letter-spacing:.08em;box-shadow:0 4px 14px #000a;animation:sumPop .35s .1s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes sumPop{from{transform:scale(.2);opacity:0}}
+@media (max-width:700px){.diceOv .dtray{--s:54px!important}.dOvSum b{min-width:48px;height:48px;font-size:1.6rem}}
+/* Color pick before the game */
+.colorPick{width:min(100%,460px)}.colorPick h3{text-align:center}
+.cgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
+.cgrid button{position:relative;aspect-ratio:1;border-radius:50%;border:4px solid #ffffff33;cursor:pointer;box-shadow:inset 0 -6px 10px #0004,inset 0 6px 10px #fff5,0 4px 10px #0007;transition:transform .12s;color:#fff;font-weight:900;font-size:1.1rem;text-shadow:0 1px 3px #000c}
+.cgrid button:hover:not(:disabled){transform:scale(1.1)}.cgrid button.mine{border-color:#fff;box-shadow:0 0 0 4px var(--accent),0 0 18px var(--accent)}
+.cgrid button:disabled{cursor:default;opacity:.55}
+.cplist{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;font-size:.82rem;font-weight:800}.cplist span{display:inline-flex;align-items:center;gap:5px;background:#ffffff10;border-radius:999px;padding:3px 10px}
+.cplist i{width:12px;height:12px;border-radius:50%;border:2px solid #fff}
+/* Main action glows when it's your move */
+.acts .primary.go{animation:goPulse 1.3s ease-in-out infinite}@keyframes goPulse{50%{box-shadow:0 0 0 4px #ffd27a66,0 0 22px #f5a524aa}}
+/* Other players' properties stay private until you open their card */
+.pcount{font-size:.75rem;color:var(--muted);font-weight:700}.pcount u{color:var(--accent);text-decoration:none}
+/* Friendlier trade window */
+.tStep{display:flex;align-items:center;gap:8px;font-weight:800;margin:12px 0 8px}.tStep .sn{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:.8rem;font-weight:900;flex:none}
+.tHint{font-size:.74rem;color:var(--muted);margin:-4px 0 0}
+.tdeal{margin-top:14px;background:#120f20;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:6px}
+.tline{display:flex;gap:10px;align-items:baseline;font-size:.9rem}.tline .tl{flex:none;width:72px;color:var(--muted);font-weight:800;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em}.tline .tv2{font-weight:800}.tline i{color:var(--muted);font-weight:600}
+.tfair{justify-self:start;margin-top:4px;padding:4px 12px;border-radius:999px;font-weight:900;font-size:.82rem;background:#ffffff14}.tfair.good{background:#1f6d43;color:#cfffe2}.tfair.bad{background:#7a4a14;color:#ffe2b8}.tfair.ok{background:#2c3f7a;color:#dbe6ff}
+.offerM .tacts button{flex:1;min-width:0;padding:14px}
 .board{position:relative;width:100%;aspect-ratio:1;display:grid;gap:2px;background:#0b0914;padding:2px;border-radius:14px;border:2px solid #2a2340}
 .tile{position:relative;background:linear-gradient(155deg,#2e2948,#221e38);border-radius:5px;display:flex;overflow:hidden;min-width:0;min-height:0;cursor:pointer;font-size:clamp(.42rem,.82vw,.7rem);line-height:1.1}
 .tile:hover{filter:brightness(1.25)}
@@ -44,7 +74,7 @@
 .tc b{font-weight:800;overflow-wrap:anywhere}.tc small{color:#bdb5d6;font-weight:700}
 .tc .ic{font-size:1.5em;line-height:1}
 .corner .tc{font-size:1.15em}.corner .ic{font-size:2.2em}
-.board.small .tile{font-size:clamp(.5rem,1.05vw,.85rem)}.board.huge .tile{font-size:clamp(.34rem,.6vw,.56rem)}.board.huge .corner .ic{font-size:1.7em}
+.board.small .tile{font-size:clamp(.5rem,1.05vw,.85rem)}.board.huge .tile{font-size:clamp(.44rem,.8vw,.76rem)}.board.huge .tc{padding:1px}.board.huge .tc b{line-height:1.05}.board.huge .tc b.lg{font-size:.8em;letter-spacing:-.03em}.board.huge .tc small{font-size:.9em}.board.huge .corner .ic{font-size:1.7em}
 .tile.lucky{background:linear-gradient(155deg,#1f5a3a,#153d29)}.tile.lucky .ic{animation:luck 2.4s ease-in-out infinite}@keyframes luck{50%{transform:scale(1.18) rotate(8deg)}}
 .tile.mort .tc{opacity:.35}.tile.mort::after{content:"MORTGAGED";position:absolute;inset:auto 0 40%;text-align:center;font-weight:900;font-size:.8em;color:#ff9a9a;z-index:2}
 #tokLayer{position:absolute;inset:0;pointer-events:none;z-index:6}
@@ -154,6 +184,34 @@ button.tpc:hover{border-color:#ffffff40;transform:translateY(-1px)}
 .big{font-size:2rem;font-weight:900;color:var(--accent)}
 .panelbox{background:#120f20;border:1px solid var(--accent);border-radius:12px;padding:12px 14px;width:min(100%,440px);text-align:left}
 .panelbox h3{margin:0 0 6px;font-size:1rem}.panelbox .row{margin-top:8px}
+/* Fit to screen: sizes come from --avH (height under the header) */
+/* Phones: keep the turn controls inside the board center readable */
+@media (max-width:700px){.center{gap:5px;padding:4px}.center h1{display:none}.center .log{display:none}#diceSlot{min-height:0;height:46px;transform:scale(.7)}.acts{gap:5px}.acts button{padding:7px 10px;font-size:.78rem}
+  .cmsg{font-size:.72rem}.potbar{font-size:.7rem;padding:2px 10px}.potbar b{font-size:.78rem}.cardbox{padding:6px 9px;font-size:.7rem}.turnbar{padding:4px 10px;margin-bottom:0;font-size:.8rem}.pickbar{padding:5px 9px;font-size:.75rem}}
+/* Trade window v2: two sides of a table, cash sliders, a deal box that reads like a sentence */
+.modal.trade2{width:min(100%,780px)}
+.trade2 .thd{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}.trade2 .thd h2{margin:0}
+.trade2 .tpartners{gap:6px}.trade2 .tpart{padding:5px 12px 5px 5px;border-radius:999px;gap:7px}
+.tav{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;color:#fff;font-weight:900;font-size:.85rem;border:2px solid #fff;text-shadow:0 1px 2px #0008;flex:none}
+.tsd{background:#120f20;border:1px solid var(--line);border-top:4px solid var(--pc);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.tsd header{display:flex;align-items:center;gap:10px}.tsd header .tav{width:36px;height:36px;font-size:1rem}.tsd header b{display:block;font-size:1.05rem}.tsd header small{color:var(--muted);font-size:.75rem;font-weight:700}
+.tbal{margin-left:auto;color:var(--accent);font-weight:900}
+.tlbl{display:flex;align-items:center;gap:6px;font-size:.8rem;font-weight:800;color:#cfc6ea;margin-top:2px}.tamt{margin-left:auto;color:#5fd39a;font-size:1rem}
+.trade2 .tgrid{max-height:190px}
+.tempty{grid-column:1/-1;margin:4px 0;padding:12px;border:2px dashed #ffffff1c;border-radius:10px;text-align:center;font-size:.82rem;color:var(--muted)}.tempty span{color:#cfc6ea;font-weight:700}
+.tslider{width:100%;accent-color:#2fb36b;height:26px;cursor:pointer}.tslider:disabled{opacity:.4}
+.tsmax{display:flex;justify-content:space-between;font-size:.7rem;color:var(--muted);margin-top:-6px}
+.tdeal2{margin-top:14px;background:linear-gradient(160deg,#241d42,#191530);border:1px solid #4a3f78;border-radius:14px;padding:12px 14px}
+.tdh{font-weight:900;font-size:.85rem;margin-bottom:8px}
+.tdealEmpty{margin:0;color:var(--muted);font-size:.88rem;text-align:center;padding:8px 0}
+.drow{display:flex;gap:10px;align-items:flex-start;padding:5px 0}.drow+.drow{border-top:1px solid #ffffff10}
+.drow .dl{flex:none;width:130px;font-size:.8rem;font-weight:800;color:#cfc6ea;padding-top:5px}.drow em{color:var(--muted);font-size:.85rem;padding-top:5px;display:block}
+.dchips{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+.dchip{display:inline-flex;align-items:center;gap:6px;border:1px solid #ffffff22;background:#ffffff10;color:var(--text);border-radius:999px;padding:4px 10px 4px 6px;font-weight:800;font-size:.8rem;cursor:pointer}
+.dchip i{width:6px;height:16px;border-radius:3px}.dchip .flag{font-size:.7rem}.dchip:hover{border-color:#ff8a8a;background:#ff5a5a22}.dchip.cash{background:#1f6d4355;border-color:#2fb36b88}
+.tdeal2 .tfair{display:inline-block;margin-top:8px}
+.trade2 .tacts{margin-top:0}.trade2 #tErr{min-height:0;margin:8px 0}.trade2 #tGo{min-width:220px}
+@media (max-width:620px){.drow{flex-direction:column;gap:4px}.drow .dl{width:auto;padding:0}.trade2 #tGo{min-width:0;flex:1}}
 </style></head><body>
 <header class="top"><div class="brand"><i>🌍</i> World Monopoly</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
 <main class="wrap" style="max-width:none;padding-top:10px"><div class="layout">
@@ -232,7 +290,19 @@ const RL=()=>(G&&G.rules)||DEF_RULES;
 function start(players,o){o=o||{};const map=MAPS[o.map]?o.map:'big';useMap(map);
   const rules={double:o.r_double!==false,vacation:o.r_vac!==false,auction:o.r_auction!==false,jailRent:o.r_jail===true,mortgage:o.r_mort!==false,even:o.r_even!==false},cash0=Math.max(100,Math.min(20000,+o.cash||1500));
   if(o.shuffle===true)players=shuffle([...players]);
-  G={map,opts:o,rules,cash0,players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,bot:p.bot,cash:cash0,pos:0,jail:0,cards:0,out:false,dbl:0})),props:{},turn:0,phase:'roll',dice:[1,1],rollN:0,doubles:false,log:[],chance:shuffle([...CH.keys()]),chest:shuffle([...TR.keys()]),card:null,creditor:null,msg:'',auction:null,trade:null,asked:[],winner:-1,pot:0};ST();sampleWorth();shownOver=false;log('Game started on the '+MAPS[map].name+' map. Everyone has '+$$(cash0)+'.'+(o.shuffle===true?' Turn order was shuffled.':''));G.msg=cur().name+', roll the dice.';done()}
+  G={map,opts:o,rules,cash0,players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,bot:p.bot,cash:cash0,pos:0,jail:0,cards:0,out:false,dbl:0})),props:{},turn:0,phase:'roll',dice:[1,1],rollN:0,doubles:false,log:[],chance:shuffle([...CH.keys()]),chest:shuffle([...TR.keys()]),card:null,creditor:null,msg:'',auction:null,trade:null,asked:[],winner:-1,pot:0};ST();sampleWorth();shownOver=false;log('Game started on the '+MAPS[map].name+' map. Everyone has '+$$(cash0)+'.'+(o.shuffle===true?' Turn order was shuffled.':''));G.msg=cur().name+', roll the dice.';
+  // Colors: a fresh game asks everyone; "play again" keeps the colors already picked.
+  G.players.forEach((q,i)=>{q.picked=!!players[i].keep||!!q.bot;if(!q.picked)q.color='#8a84a3'});
+  if(G.players.some(q=>!q.picked)){G.phase='colors';G.pickEnd=Date.now()+PICK_SEC*1000;G.msg='Pick your color.';G.players.forEach(q=>{if(q.bot)q.picked=false});return render()}
+  done()}
+// Before the first roll every player picks a color. Bots take what's left; the host can start early.
+const PCOLORS=[['#ef5b5b','Red'],['#4fb3ff','Blue'],['#5fd39a','Green'],['#f8bd59','Yellow'],['#c38bff','Purple'],['#ff9a5a','Orange'],['#5de0e6','Cyan'],['#ff7eb6','Pink']],PICK_SEC=30;
+function pickColor(seat,c){const p=G.players[seat];if(G.phase!=='colors'||!p||p.bot||!PCOLORS.some(x=>x[0]===c)||G.players.some((q,i)=>i!==seat&&q.picked&&q.color===c))return;
+  p.color=c;p.picked=true;if(G.players.every(q=>q.bot||q.picked))return finishColors();render()}
+function finishColors(){if(G.phase!=='colors')return;const free=PCOLORS.map(x=>x[0]).filter(c=>!G.players.some(q=>q.picked&&q.color===c));
+  G.players.forEach(q=>{if(!q.picked){q.color=free.shift()||q.color;q.picked=true}});
+  G.phase='roll';G.msg=cur().name+', roll the dice.';log('Everyone has a color. '+cur().name+' goes first.');done()}
+setInterval(()=>{if(Net.isHost&&G&&G.phase==='colors'){if(Date.now()>G.pickEnd)finishColors();else render()}},1000);
 function done(){render();scheduleBot()}
 function roll(){
   if(G.phase!=='roll'||busy)return;const p=cur(),a=1+(Math.random()*6|0),b=1+(Math.random()*6|0),dbl=a===b;G.dice=[a,b];G.rollN++;G.card=null;G.doubles=false;
@@ -304,9 +374,10 @@ function payJail(){const p=cur();if(G.phase!=='roll'||!p.jail||p.cash<50)return;
 function useCard(){const p=cur();if(G.phase!=='roll'||!p.jail||!p.cards)return;p.cards--;p.jail=0;log(p.name+' used a get out of jail free card.');G.msg=p.name+' is free. Roll the dice.';done()}
 function bankrupt(){
   const pi=G.turn,p=cur(),to=G.creditor;
-  owned(pi).forEach(i=>{const o=G.props[i];if(o.h)p.cash+=o.h*houseCost(i)/2;o.h=0;if(to!=null)o.o=to;else delete G.props[i]});
+  // Properties never pass to the creditor: buildings are sold to the bank and every property goes back on sale.
+  const freed=owned(pi);freed.forEach(i=>{const o=G.props[i];if(o.h)p.cash+=o.h*houseCost(i)/2;delete G.props[i]});
   if(to!=null){G.players[to].cash+=p.cash;G.players[to].cards+=p.cards}
-  log(p.name+' went bankrupt'+(to!=null?' to '+G.players[to].name:'')+'.');p.cash=0;p.cards=0;p.out=true;p.jail=0;G.creditor=null;
+  log(p.name+' went bankrupt'+(to!=null?' to '+G.players[to].name:'')+'.'+(freed.length?' '+freed.length+' propert'+(freed.length===1?'y is':'ies are')+' back on sale.':''));p.cash=0;p.cards=0;p.out=true;p.jail=0;G.creditor=null;
   if(G.trade&&(G.trade.from===pi||G.trade.to===pi))G.trade=null;
   const alive=G.players.filter(q=>!q.out);
   if(alive.length===1){ST().turns++;sampleWorth();ST().t1=Date.now();G.phase='over';G.winner=G.players.indexOf(alive[0]);G.msg=alive[0].name+' wins!';return done()}
@@ -372,7 +443,10 @@ function botTrade(pi){const p=G.players[pi];
 // Actions from players
 function onAction(seat,a){
   if(!G||seat<0)return;
-  if(a.a==='again'&&G.phase==='over'&&Net.isHost)return start(G.players,G.opts||{map:G.map});
+  if(a.a==='again'&&G.phase==='over'&&Net.isHost)return start(G.players.map(p=>({...p,keep:true})),G.opts||{map:G.map});
+  if(a.a==='color')return pickColor(seat,String(a.c||''));
+  if(a.a==='cstart'&&G.phase==='colors'&&Net.isHost)return finishColors();
+  if(G.phase==='colors')return;
   if(G.players[seat].out||G.phase==='over')return;
   if(a.a==='bid'&&G.auction)return bid(seat,+a.amt);
   if(a.a==='tradeReply'&&G.trade&&G.trade.to===seat)return replyTrade(!!a.ok);
@@ -391,7 +465,11 @@ function onAction(seat,a){
 function pos(i){const s=SIDE;if(i<=s)return[s,s-i];if(i<=2*s)return[2*s-i,0];if(i<=3*s)return[0,i-2*s];return[i-3*s,s]}
 function sideOf(i){const s=SIDE;return i%s===0?'corner side-b':i<s?'side-b':i<2*s?'side-l':i<3*s?'side-t':'side-r'}
 // Tiles live in a display:contents wrapper so the center (and its rolling dice) is never rebuilt.
-const dice3=Dice3D.create(2,{size:58});
+const dice3=Dice3D.create(2,{size:58}),bigDice=Dice3D.create(2,{size:92});let dOvT=[];
+// A big tumble over the board for every roll, then the total (and DOUBLES!) before the token moves.
+function diceShow(v){let ov=$('diceOv');if(!ov){ov=document.createElement('div');ov.id='diceOv';ov.className='diceOv';ov.innerHTML='<div class="dOvTray"></div><div class="dOvSum"></div>';$('board').append(ov);ov.firstChild.append(bigDice.el)}
+  dOvT.forEach(clearTimeout);ov.classList.remove('fade');ov.classList.add('show');bigDice.roll(v);const s=ov.querySelector('.dOvSum');s.innerHTML='';
+  dOvT=[setTimeout(()=>{s.innerHTML=`<b>${v[0]+v[1]}</b>${v[0]===v[1]?'<em>DOUBLES!</em>':''}`},950),setTimeout(()=>ov.classList.add('fade'),1900),setTimeout(()=>ov.classList.remove('show','fade'),2350)]}
 function layoutBoard(){const b=$('board'),s=SIDE,t=`1.45fr repeat(${s-1},1fr) 1.45fr`;b.style.gridTemplateColumns=t;b.style.gridTemplateRows=t;b.classList.toggle('small',s<=6);b.classList.toggle('huge',s>=14);
   if(!$('tiles')){b.innerHTML='<div id="tokLayer"></div><div id="tiles" style="display:contents"></div><div class="center" id="center"><h1>World <span>Monopoly</span></h1><div id="diceSlot"></div><div id="cInfo"></div></div>';$('diceSlot').append(dice3.el)}
   $('center').style.gridArea=`2/2/${s+1}/${s+1}`;$('mapNote').textContent=' Map: '+MAPS[mapKey].name+' ('+N+' spaces).'}
@@ -440,39 +518,47 @@ function render(){
   if(!G)return;const me=Net.mySeat();let html='';sfxDiff(me);
   const picking=G.phase==='pick'&&me===G.turn&&!cur().bot;
   B.forEach((s,i)=>{const[r,c]=pos(i),o=G.props[i],own=o?G.players[o.o]:null;let band='',body;
-    const ownTag=o?`<small class="own">${esc(own.name.slice(0,9))}</small>`:`<small>${$$(s.p||0)}</small>`;
-    if(s.t==='prop'){band=`<div class="band${o&&o.h?' built n'+o.h:''}" style="background:${GROUPS[s.g].c}">${o&&o.h?(o.h===5?'<i class="ht"></i>':'<i class="hs"></i>'.repeat(o.h)):''}</div>`;body=`${flag(s.g)}<b>${esc(s.n)}</b>${ownTag}`}
-    else body=`<span class="ic">${s.ic}</span><b>${esc(s.n)}</b>${buyable(i)?ownTag:s.t==='tax'?`<small>${$$(s.v)}</small>`:s.t==='free'&&RL().vacation?`<small class="pot">${$$(G.pot||0)}</small>`:''}`;
+    const ownTag=o?'':`<small>${$$(s.p||0)}</small>`;
+    if(s.t==='prop'){band=`<div class="band${o&&o.h?' built n'+o.h:''}" style="background:${GROUPS[s.g].c}">${o&&o.h?(o.h===5?'<i class="ht"></i>':'<i class="hs"></i>'.repeat(o.h)):''}</div>`;body=`${flag(s.g)}<b${s.n.length>8?' class="lg"':''}>${esc(s.n)}</b>${ownTag}`}
+    else body=`<span class="ic">${s.ic}</span><b${s.n.length>8?' class="lg"':''}>${esc(s.n)}</b>${buyable(i)?ownTag:s.t==='tax'?`<small>${$$(s.v)}</small>`:s.t==='free'&&RL().vacation?`<small class="pot">${$$(G.pot||0)}</small>`:''}`;
     const toks=G.players.map(p=>!p.out&&p.pos===i?`<i class="tk" style="background:${p.color}" title="${esc(p.name)}"></i>`:'').join('');
     const hl=openModal&&openModal.k==='player'&&G.players[openModal.pi]&&G.players[openModal.pi].pos===i;
-    const f=FX[i],age=f?performance.now()-f.t:1e9,fx=f&&age<2400?(f.k==='sold'?' sold':' bld'):'',stamp=f&&f.k==='sold'&&age<2400?`<div class="stamp"><b style="animation-delay:-${age|0}ms">SOLD · ${esc(own?own.name.slice(0,8):'')}</b></div>`:'';
+    const f=FX[i],age=f?performance.now()-f.t:1e9,fx=f&&age<2400?(f.k==='sold'?' sold':' bld'):'',stamp=f&&f.k==='sold'&&age<2400?`<div class="stamp"><b style="animation-delay:-${age|0}ms">SOLD</b></div>`:'';
     html+=`<div class="tile ${sideOf(i)}${hl?' hl':''}${s.t==='lucky'?' lucky':''}${o?' owned':''}${o&&o.m?' mort':''}${fx}${picking?' pick':''}" style="grid-area:${r+1}/${c+1};${own?'--own:'+own.color+';':''}${fx?'animation-delay:-'+(age|0)+'ms':''}" data-i="${i}" title="${esc(s.n)}">${band}<div class="tc">${body}</div>${stamp}</div>`});
-  const p=cur(),mine=me===G.turn&&!p.bot&&G.phase!=='moving',involved=!!(G.trade&&(G.trade.from===me||G.trade.to===me)),canTrade=me>=0&&!G.players[me].out&&G.phase!=='over'&&!G.trade;let acts='';
+  const p=cur(),mine=me===G.turn&&!p.bot&&G.phase!=='moving',involved=!!(G.trade&&(G.trade.from===me||G.trade.to===me)),canTrade=me>=0&&!G.players[me].out&&G.phase!=='over'&&G.phase!=='colors'&&!G.trade;let acts='';
   const btn=(a,t,cls,dis)=>acts+=`<button class="${cls}" data-a="${a}"${dis?' disabled':''}>${t}</button>`;
   if(mine&&!involved){
-    if(G.phase==='roll'){if(p.jail){btn('bail','Pay $50 bail','secondary',p.cash<50);if(p.cards)btn('card','Use jail card','secondary');btn('roll','Roll for doubles','primary')}else btn('roll','Roll dice','primary');btn('trade','Trade','ghost');btn('manage','Manage','ghost')}
-    if(G.phase==='buy'){const s=B[p.pos];btn('buy','Buy '+$$(s.p),'primary',p.cash<s.p);btn('auction',RL().auction?'Auction':'Skip','secondary');btn('manage','Manage','ghost')}
-    if(G.phase==='end'){btn('end','End turn','primary');btn('trade','Trade','ghost');btn('manage','Manage','ghost')}
-    if(G.phase==='debt'){btn('cont','Continue','primary',p.cash<0);btn('manage','Manage','secondary');btn('trade','Trade','ghost');btn('bankrupt','Declare bankruptcy','danger')}
+    if(G.phase==='roll'){if(p.jail){btn('bail','💵 Pay $50 bail','secondary',p.cash<50);if(p.cards)btn('card','🎟️ Use jail card','secondary');btn('roll','🎲 Roll for doubles','primary go')}else btn('roll','🎲 Roll dice','primary go');btn('trade','🤝 Trade','ghost');btn('manage','🏗️ Build & manage','ghost')}
+    if(G.phase==='buy'){const s=B[p.pos];btn('buy','🏠 Buy for '+$$(s.p),'primary go',p.cash<s.p);btn('auction',RL().auction?'🔨 Auction':'Skip','secondary');btn('manage','🏗️ Build & manage','ghost')}
+    if(G.phase==='end'){btn('end','✅ End turn','primary go');btn('trade','🤝 Trade','ghost');btn('manage','🏗️ Build & manage','ghost')}
+    if(G.phase==='debt'){btn('cont','Continue','primary',p.cash<0);btn('manage','🏗️ Build & manage','secondary');btn('trade','🤝 Trade','ghost');btn('bankrupt','Declare bankruptcy','danger')}
   }
   if(!mine&&canTrade)btn('trade','🤝 Trade','ghost');
   let extra='';
   if(G.auction){const A=G.auction,s=B[A.i],canBid=me>=0&&!G.players[me].out&&A.who!==me;extra=`<div class="panelbox"><h3>🔨 Auction: ${esc(s.n)} <small class="muted">(list ${$$(s.p)})</small></h3><div>${A.who<0?'No bids yet':'<b>'+$$(A.high)+'</b> by '+esc(G.players[A.who].name)} · closes in ${Math.max(0,A.left)}s</div>${me>=0&&!G.players[me].out?`<div class="row">${[10,50,100].map(v=>`<button class="secondary" data-bid="${A.high+v}"${canBid&&G.players[me].cash>=A.high+v?'':' disabled'}>Bid ${$$(A.high+v)}</button>`).join('')}</div>`:''}</div>`}
   if(G.trade){const o=G.trade;extra+=`<div class="panelbox tradeBox"><h3>🤝 Trade offer</h3>${tradeView(o)}${o.to===me?'<div class="row"><button class="primary" data-tr="1">Accept</button><button class="danger" data-tr="0">Decline</button></div>':o.from===me?'<div class="row"><span class="muted">Waiting for '+esc(G.players[o.to].name)+'…</span><button class="ghost" data-tr="cancel">Withdraw</button></div>':'<div class="muted">Waiting for '+esc(G.players[o.to].name)+' to answer…</div>'}</div>`}
+  if(G.phase==='colors'){const left=Math.max(0,Math.ceil((G.pickEnd-Date.now())/1000)),mineP=me>=0?G.players[me]:null;
+    extra=`<div class="panelbox colorPick"><h3>🎨 Pick your color</h3>${mineP&&!mineP.bot?'':'<p class="muted" style="text-align:center;margin:0">Players are picking their colors…</p>'}
+      <div class="cgrid">${PCOLORS.map(([c,n])=>{const by=G.players.findIndex(q=>q.picked&&!q.bot&&q.color===c),mineC=by===me;return `<button data-col="${c}" style="background:${c}" title="${n}${by>=0&&!mineC?' (taken by '+esc(G.players[by].name)+')':''}" aria-label="${n}"${(by>=0&&!mineC)||!mineP?' disabled':''} class="${mineC?'mine':''}">${mineC?'✓':by>=0?esc(G.players[by].name[0].toUpperCase()):''}</button>`}).join('')}</div>
+      <div class="cplist">${G.players.map(q=>`<span><i style="background:${q.picked&&!q.bot?q.color:'#555'}"></i>${esc(q.name)}${q.bot?' 🤖':q.picked?' ✓':''}</span>`).join('')}</div>
+      <p class="muted" style="text-align:center;font-size:.8rem;margin:10px 0 0">The game starts when everyone has picked, or in ${left}s. Bots take the colors left over.</p>
+      ${Net.isHost?'<div class="row" style="justify-content:center;margin-top:8px"><button class="secondary" data-a="cstart">Start now</button></div>':''}</div>`}
   if(G.phase==='over')acts+='<button class="primary" data-a="results">🏆 View results</button>';
-  const turnTxt=G.phase==='over'?'':mine?'Your turn':p.name+'’s turn';
+  const turnTxt=G.phase==='over'||G.phase==='colors'?'':mine?'Your turn':p.name+'’s turn';
   $('tiles').innerHTML=html;placeTokens();html=`${RL().vacation?'':'<!--'}<div class="potbar" title="Taxes, fines and fees collect here. Land on Vacation to win it all.">🏖️ Vacation pot <b>${$$(G.pot||0)}</b></div>${RL().vacation?'':'-->'}${G.card?`<div class="cardbox${G.card.k==='lucky'||G.card.k==='pot'?' lucky':''}">${G.card.k==='chance'?'❓ Surprise':G.card.k==='chest'?'🎁 Treasure':G.card.k==='pot'?'🏖️ Jackpot':'🍀 Lucky'}: ${esc(G.card.x)}</div>`:''}${turnTxt?`<div class="turnbar${mine?' mine':''}">${esc(turnTxt)}</div>`:''}${picking?'<div class="pickbar">✈️ Click any space on the board to teleport there</div>':''}<div class="cmsg" style="color:${p.color}">${esc(G.msg)}</div>${extra}<div class="acts">${acts}</div><div class="log">${G.log.slice(0,4).map(l=>`<div>${esc(l)}</div>`).join('')}</div>`;
   $('cInfo').innerHTML=html;
-  if(G.rollN!==lastRoll){const first=lastRoll===0&&G.rollN>1;lastRoll=G.rollN;if(G.rollN)first?dice3.set(G.dice):dice3.roll(G.dice)}
+  if(G.rollN!==lastRoll){const first=lastRoll===0&&G.rollN>1;lastRoll=G.rollN;if(G.rollN){if(first)dice3.set(G.dice);else{dice3.roll(G.dice);diceShow(G.dice)}}}
   $('board').querySelectorAll('.tile').forEach(t=>t.onclick=()=>picking?Net.act({a:'tp',i:+t.dataset.i}):info(+t.dataset.i));
   $('board').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==='trade')return openTrade();if(a==='manage')return manage();if(a==='bankrupt')return confirmBankrupt();if(a==='results')return endScreen();Net.act({a})});
+  $('board').querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>Net.act({a:'color',c:b.dataset.col}));
   $('board').querySelectorAll('[data-bid]').forEach(b=>b.onclick=()=>Net.act({a:'bid',amt:+b.dataset.bid}));
   $('board').querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>Net.act(b.dataset.tr==='cancel'?{a:'tradeCancel'}:{a:'tradeReply',ok:b.dataset.tr==='1'}));
-  $('plist').innerHTML=G.players.map((q,pi)=>`<div class="pl${pi===G.turn&&G.phase!=='over'?' active':''}${q.out?' out':''}"><div class="hd" data-p="${pi}" role="button" tabindex="0" title="See where ${esc(q.name)} is and what they own"><i class="tk" style="background:${q.color}">${esc((q.name||'?')[0].toUpperCase())}</i><span>${esc(q.name)}${q.bot?' 🤖':''}${pi===me?' (you)':''}${q.jail?' 🔒':''}${q.cards?' 🎟️×'+q.cards:''}</span><b class="cash">${q.out?'Bankrupt':$$(q.cash)}</b></div><div class="chips">${owned(pi).map(i=>`<button class="chip${G.props[i].m?' m':''}" data-i="${i}" style="background:${B[i].t==='prop'?GROUPS[B[i].g].c:'#554a78'}">${esc(B[i].n)}${G.props[i].h?' '+(G.props[i].h===5?'H':G.props[i].h):''}</button>`).join('')}</div></div>`).join('');
+  $('plist').innerHTML=G.players.map((q,pi)=>`<div class="pl${pi===G.turn&&G.phase!=='over'?' active':''}${q.out?' out':''}"><div class="hd" data-p="${pi}" role="button" tabindex="0" title="See where ${esc(q.name)} is and what they own"><i class="tk" style="background:${q.color}">${esc((q.name||'?')[0].toUpperCase())}</i><span>${esc(q.name)}${q.bot?' 🤖':''}${pi===me?' (you)':''}${q.jail?' 🔒':''}${q.cards?' 🎟️×'+q.cards:''}</span><b class="cash">${q.out?'Bankrupt':$$(q.cash)}</b></div>${pi===me?`<div class="chips">${owned(pi).map(i=>`<button class="chip${G.props[i].m?' m':''}" data-i="${i}" style="background:${B[i].t==='prop'?GROUPS[B[i].g].c:'#554a78'}">${esc(B[i].n)}${G.props[i].h?' '+(G.props[i].h===5?'H':G.props[i].h):''}</button>`).join('')}</div>`:`<div class="pcount" data-p="${pi}" role="button" tabindex="0">🏠 ${owned(pi).length} propert${owned(pi).length===1?'y':'ies'} · <u>tap name to view</u></div>`}</div>`).join('');
   $('plist').insertAdjacentHTML('beforeend',canTrade?'<button class="secondary wide tradeAny" id="tradeAny">🤝 Trade with a player</button>':'');if($('tradeAny'))$('tradeAny').onclick=()=>openTrade();
   $('plist').querySelectorAll('.chip').forEach(c=>c.onclick=()=>info(+c.dataset.i));
   $('plist').querySelectorAll('[data-p]').forEach(d=>{d.onclick=()=>playerInfo(+d.dataset.p);d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();playerInfo(+d.dataset.p)}}});
   if(openModal&&openModal.k==='info')info(openModal.i);if(openModal&&openModal.k==='player')playerInfo(openModal.pi,true);if(openModal&&openModal.k==='manage')manage();
+  offerPopup();
   if(G.phase==='over'&&!shownOver){shownOver=true;closeM();endScreen()}
   if(G.phase!=='over'&&shownOver){shownOver=false;$('endOv')?.remove()}
   renderSides(me);
@@ -523,7 +609,7 @@ function playerInfo(pi,refresh){const q=G.players[pi];if(!q)return;const s=B[q.p
     ${list.length?`<table class="rt">${rows}</table>`:'<p class="muted">No properties yet.</p>'}<button class="ghost wide" id="pClose">Close</button>`;
   if(was){modal(html);document.querySelector('#modalRoot .modal-back')?.classList.add('clear')}else{const box=document.querySelector('#modalRoot .modal');if(box)box.innerHTML=html;else modal(html)}
   $('pClose').onclick=closeM;if(was)render()}
-function confirmBankrupt(){openModal={k:'confirm'};modal(`<h2>Declare bankruptcy?</h2><p>You will leave the game${G.creditor!=null?' and everything goes to '+esc(G.players[G.creditor].name):''}.</p><button class="danger wide" id="bkYes">Declare bankruptcy</button><button class="ghost wide" id="bkNo">Keep playing</button>`);$('bkYes').onclick=()=>{closeM();Net.act({a:'bankrupt'})};$('bkNo').onclick=closeM}
+function confirmBankrupt(){openModal={k:'confirm'};modal(`<h2>Declare bankruptcy?</h2><p>You will leave the game. Your buildings are sold to the bank and all your properties go back on sale for anyone to buy${G.creditor!=null?'. '+esc(G.players[G.creditor].name)+' only gets the cash you have left':''}.</p><button class="danger wide" id="bkYes">Declare bankruptcy</button><button class="ghost wide" id="bkNo">Keep playing</button>`);$('bkYes').onclick=()=>{closeM();Net.act({a:'bankrupt'})};$('bkNo').onclick=closeM}
 function info(i){const s=B[i],o=G.props[i],me=Net.mySeat();let body='';
   if(s.t==='prop'){const lv=o?o.h:-1,words=['one house','two houses','three houses','four houses'];
     body=`<table class="pct"><tr><th>when</th><th>get</th></tr><tr class="${lv===0?'cur':''}"><td>with rent</td><td>${s.r[0]}</td></tr>${RL().double?`<tr><td>with the whole country</td><td>${s.r[0]*2}</td></tr>`:''}${[1,2,3,4].map(k=>`<tr class="${lv===k?'cur':''}"><td>with ${words[k-1]}</td><td>${s.r[k]}</td></tr>`).join('')}<tr class="${lv===5?'cur':''}"><td>with a hotel</td><td>${s.r[5]}</td></tr></table>
@@ -550,34 +636,56 @@ function openTrade(pre){pre=pre||{};
   if(G.trade)return Net.toast('Another trade offer is waiting for an answer.');
   const to=others.includes(pre.to)?pre.to:others[0];
   const T={to,give:new Set((pre.give||[]).filter(i=>tradable(me).includes(i))),get:new Set((pre.get||[]).filter(i=>tradable(to).includes(i))),giveCash:0,getCash:0};openModal={k:'trade'};
-  const m=modal('<div id="trBody"></div>');m.classList.add('tradeM');
-  const side=(pi,key,cashKey,title)=>{const q=G.players[pi],t=tradable(pi),sel=T[key],cash=T[cashKey];
-    return `<div class="tside"><div class="thead"><i class="dotc" style="background:${q.color}"></i><div><small>${title}</small><b>${esc(q.name)}${pi===me?' (you)':''}</b></div><span class="tcash">${$$(q.cash)}</span></div>
-      <div class="tgrid" data-side="${key}">${t.length?t.map(i=>tradeCard(i,sel.has(i),true)).join(''):'<p class="muted tnone">No properties to trade</p>'}</div>
-      <div class="tmoney"><label for="c_${cashKey}">💵 Cash</label><div class="tcashIn"><span>$</span><input id="c_${cashKey}" data-cash="${cashKey}" type="number" min="0" max="${Math.max(0,q.cash)}" step="10" value="${cash}" inputmode="numeric"></div>
-        <div class="tquick">${[50,100,500].map(v=>`<button type="button" data-add="${cashKey}" data-v="${v}">+${v}</button>`).join('')}<button type="button" data-add="${cashKey}" data-v="max">Max</button><button type="button" data-add="${cashKey}" data-v="0">Clear</button></div></div></div>`};
-  const draw=()=>{const giveV=[...T.give].reduce((a,i)=>a+pval(i),0)+T.giveCash,getV=[...T.get].reduce((a,i)=>a+pval(i),0)+T.getCash,tot=giveV+getV,pct=tot?Math.round(getV/tot*100):50;
-    $('trBody').innerHTML=`<h2>🤝 Propose a trade</h2><div class="eyebrow" style="margin:6px 0 8px">Trade with</div>
-      <div class="tpartners">${others.map(i=>{const q=G.players[i];return `<button type="button" class="tpart${i===T.to?' on':''}" data-to="${i}"><i class="dotc" style="background:${q.color}"></i><span>${esc(q.name)}${q.bot?' 🤖':''}</span><small>${$$(q.cash)}</small></button>`}).join('')}</div>
-      <div class="tcols2">${side(me,'give','giveCash','You give')}<div class="tswap" aria-hidden="true">⇄</div>${side(T.to,'get','getCash','You get')}</div>
-      <div class="tsum"><div class="tsumRow"><span>You give <b>${$$(giveV)}</b></span><span>You get <b>${$$(getV)}</b></span></div><div class="tbar"><i style="width:${pct}%"></i></div><small class="muted">Values use list prices (mortgaged properties count half).</small></div>
-      <div class="msg" id="tErr"></div><div class="row tacts"><button class="ghost" id="tCancel">Cancel</button><button class="primary" id="tGo">Send offer</button></div>`;
+  const m=modal('<div id="trBody"></div>');m.classList.add('tradeM','trade2');
+  const av=q=>`<span class="tav" style="background:${q.color}">${esc((q.name||'?')[0].toUpperCase())}</span>`;
+  // One side of the table: who, their cash, their properties (tap to add) and a cash slider.
+  const side=(pi,key,cashKey)=>{const q=G.players[pi],mine=pi===me,t=tradable(pi),sel=T[key],max=Math.max(0,q.cash);
+    return `<section class="tsd" style="--pc:${q.color}"><header>${av(q)}<div><b>${mine?'You':esc(q.name)}</b><small>${mine?'What you give':'What you get from '+esc(q.name)}</small></div><span class="tbal">${$$(q.cash)}</span></header>
+      <div class="tlbl">🏠 ${mine?'Your':'Their'} properties</div>
+      <div class="tgrid" data-side="${key}">${t.length?t.map(i=>tradeCard(i,sel.has(i),true)).join(''):`<p class="tempty">${mine?'You don\'t own anything you can trade yet.':esc(q.name)+' doesn\'t own anything to trade yet.'}<br><span>You can still trade cash.</span></p>`}</div>
+      <div class="tlbl">💵 ${mine?'Add cash':'Ask for cash'} <b class="tamt" id="amt_${cashKey}">${$$(T[cashKey])}</b></div>
+      <input type="range" class="tslider" data-cash="${cashKey}" min="0" max="${max}" step="10" value="${T[cashKey]}" aria-label="${mine?'Cash you give':'Cash you ask for'}"${max?'':' disabled'}>
+      <div class="tsmax"><span>$0</span><span>${$$(max)}</span></div></section>`};
+  // The deal box reads like a sentence; tap a chip to take it back out.
+  const chips=(set,cash,key,cashKey)=>[...set].map(i=>`<button type="button" class="dchip" data-rm="${key}" data-i="${i}" title="Remove"><i style="background:${B[i].t==='prop'?GROUPS[B[i].g].c:'#6b5fa0'}"></i>${B[i].t==='prop'?flag(B[i].g):B[i].ic} ${esc(B[i].n)} ✕</button>`).join('')+(cash?`<button type="button" class="dchip cash" data-rmc="${cashKey}" title="Remove">💵 ${$$(cash)} ✕</button>`:'');
+  const drawDeal=()=>{const q=G.players[T.to],giveV=[...T.give].reduce((a,i)=>a+pval(i),0)+T.giveCash,getV=[...T.get].reduce((a,i)=>a+pval(i),0)+T.getCash,empty=!T.give.size&&!T.get.size&&!T.giveCash&&!T.getCash;
+    const fair=empty?null:getV>giveV*1.25?['good','😊 Good deal for you']:giveV>getV*1.25?['bad','🤔 Better for '+q.name]:['ok','👍 Looks fair'];
+    $('tDeal').innerHTML=empty?`<p class="tdealEmpty">Tap properties or slide the cash bars above to build your offer.</p>`:
+      `<div class="drow"><span class="dl">You give ${esc(q.name)}</span><div class="dchips">${chips(T.give,T.giveCash,'give','giveCash')||'<em>nothing</em>'}</div></div>
+       <div class="drow"><span class="dl">${esc(q.name)} gives you</span><div class="dchips">${chips(T.get,T.getCash,'get','getCash')||'<em>nothing</em>'}</div></div>
+       <span class="tfair ${fair[0]}" title="Based on list prices: you give ${$$(giveV)}, you get ${$$(getV)}">${esc(fair[1])}</span>`;
+    $('tDeal').querySelectorAll('[data-rm]').forEach(c=>c.onclick=()=>{T[c.dataset.rm].delete(+c.dataset.i);draw()});
+    $('tDeal').querySelectorAll('[data-rmc]').forEach(c=>c.onclick=()=>{T[c.dataset.rmc]=0;draw()});
+    $('tGo').disabled=empty;$('tGo').textContent=empty?'Pick something to trade':'Send offer to '+q.name+' →'};
+  const draw=()=>{
+    $('trBody').innerHTML=`<div class="thd"><h2>🤝 Trade</h2><div class="tpartners" role="group" aria-label="Trade with">${others.map(i=>{const q=G.players[i];return `<button type="button" class="tpart${i===T.to?' on':''}" data-to="${i}">${av(q)}<span>${esc(q.name)}${q.bot?' 🤖':''}</span></button>`}).join('')}</div></div>
+      <div class="tcols2">${side(me,'give','giveCash')}<div class="tswap" aria-hidden="true">⇄</div>${side(T.to,'get','getCash')}</div>
+      <div class="tdeal2"><div class="tdh">📝 The deal</div><div id="tDeal"></div></div>
+      <div class="msg" id="tErr"></div><div class="row tacts"><button class="ghost" id="tCancel">Cancel</button><button class="primary" id="tGo"></button></div>`;
     m.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{T.to=+b.dataset.to;T.get.clear();T.getCash=0;draw()});
     m.querySelectorAll('.tgrid [data-i]').forEach(b=>b.onclick=()=>{const s=T[b.parentNode.dataset.side],i=+b.dataset.i;s.has(i)?s.delete(i):s.add(i);draw()});
-    m.querySelectorAll('[data-cash]').forEach(inp=>inp.onchange=()=>{const k=inp.dataset.cash,max=Math.max(0,G.players[k==='giveCash'?me:T.to].cash);T[k]=Math.max(0,Math.min(max,Math.round(+inp.value||0)));draw()});
-    m.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const k=b.dataset.add,max=Math.max(0,G.players[k==='giveCash'?me:T.to].cash),v=b.dataset.v;T[k]=v==='max'?max:v==='0'?0:Math.min(max,T[k]+ +v);draw()});
+    // Sliders update the amount and the deal live without redrawing (so dragging stays smooth).
+    m.querySelectorAll('[data-cash]').forEach(inp=>inp.oninput=()=>{const k=inp.dataset.cash;T[k]=Math.round(+inp.value||0);$('amt_'+k).textContent=$$(T[k]);drawDeal()});
     $('tCancel').onclick=closeM;
     $('tGo').onclick=()=>{const o={to:T.to,give:[...T.give],get:[...T.get],giveCash:T.giveCash,getCash:T.getCash};
       if(!o.give.length&&!o.get.length&&!o.giveCash&&!o.getCash)return $('tErr').textContent='Pick something to trade.';
       if(o.giveCash>G.players[me].cash)return $('tErr').textContent='You don\'t have that much cash.';
       if(o.getCash>G.players[o.to].cash)return $('tErr').textContent=G.players[o.to].name+' doesn\'t have that much cash.';
       if(G.trade)return $('tErr').textContent='Another trade offer is waiting for an answer. Try again in a moment.';
-      closeM();Net.act({a:'trade',o})}};
+      closeM();Net.act({a:'trade',o})};
+    drawDeal()};
   draw();
 }
 // Incoming or pending offer, shown as the same property cards.
-function tradeView(o){const col=(pi,items,cash,title)=>`<div class="tside small"><div class="thead"><i class="dotc" style="background:${G.players[pi].color}"></i><div><small>${title}</small><b>${esc(G.players[pi].name)}</b></div></div><div class="tgrid">${items.map(i=>tradeCard(i,false,false)).join('')}${cash?`<div class="tpc cashc"><i class="strip" style="background:#2fb36b"></i><span class="tn">💵 Cash</span><span class="tv">${$$(cash)}</span></div>`:''}${!items.length&&!cash?'<p class="muted tnone">Nothing</p>':''}</div></div>`;
-  return `<div class="tcols2">${col(o.from,o.give,o.giveCash,'Gives')}<div class="tswap" aria-hidden="true">⇄</div>${col(o.to,o.get,o.getCash,'Gives')}</div>`}
+function tradeView(o){const me=Net.mySeat(),who=pi=>pi===me?'You give':esc(G.players[pi].name)+' gives';const col=(pi,items,cash,title)=>`<div class="tside small"><div class="thead"><i class="dotc" style="background:${G.players[pi].color}"></i><div><small>${title}</small><b>${esc(G.players[pi].name)}</b></div></div><div class="tgrid">${items.map(i=>tradeCard(i,false,false)).join('')}${cash?`<div class="tpc cashc"><i class="strip" style="background:#2fb36b"></i><span class="tn">💵 Cash</span><span class="tv">${$$(cash)}</span></div>`:''}${!items.length&&!cash?'<p class="muted tnone">Nothing</p>':''}</div></div>`;
+  return `<div class="tcols2">${col(o.from,o.give,o.giveCash,who(o.from))}<div class="tswap" aria-hidden="true">⇄</div>${col(o.to,o.get,o.getCash,who(o.to))}</div>`}
+// When someone sends you an offer it pops up, so you can't miss it.
+let offerSeen='';
+function offerPopup(){const o=G.trade,me=Net.mySeat();const key=o?o.from+'>'+o.to+':'+o.give.join()+'|'+o.get.join()+'|'+o.giveCash+'|'+o.getCash:'';
+  if(openModal&&openModal.k==='offer'&&(!o||key!==openModal.key)){closeM()}
+  if(!o||o.to!==me||offerSeen===key||(openModal&&openModal.k==='trade'))return;offerSeen=key;openModal={k:'offer',key};
+  const m=modal(`<h2>🤝 ${esc(G.players[o.from].name)} wants to trade</h2><p class="muted" style="margin:0 0 6px">Look at the deal and choose.</p>${tradeView(o)}<div class="row tacts" style="margin-top:14px"><button class="danger" id="ofNo">✕ Decline</button><button class="primary" id="ofYes">✓ Accept</button></div><button class="ghost wide" id="ofLater" style="margin-top:8px">Decide later</button>`);
+  m.classList.add('tradeM','offerM');$('ofYes').onclick=()=>{closeM();Net.act({a:'tradeReply',ok:true})};$('ofNo').onclick=()=>{closeM();Net.act({a:'tradeReply',ok:false})};$('ofLater').onclick=closeM}
 // ---- Host game settings (lobby) ----
 const RULE_OPTS=[
   ['r_double','x2 rent on full-set properties','If a player owns a full property set, the base rent payment will be doubled',true],

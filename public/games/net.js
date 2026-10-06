@@ -25,7 +25,8 @@ const Net = (() => {
       me = (await r.json()).user;
     } catch { return showLobby(true) }
     header();
-    chatRoot();
+    chatRoot(); placeChat(); measureTop();
+    if (window.ResizeObserver) { const t = document.querySelector('.top'); if (t) new ResizeObserver(measureTop).observe(t) }
     connect();
   };
 
@@ -76,12 +77,45 @@ const Net = (() => {
       btn.onclick = () => setOpen(!chatOpen); document.body.append(btn, box);
       box.querySelector('.chatX').onclick = () => setOpen(false);
       chatUI = { box, btn, inline: false }; btn.hidden = !room;
+      wideMQ.addEventListener('change', placeChat);
     } else chatUI = { box, inline: true };
     const form = box.querySelector('form'), input = form.querySelector('input');
     form.onsubmit = e => { e.preventDefault(); N.chat(input.value); input.value = '' };
     input.addEventListener('keydown', e => e.stopPropagation());
     return chatUI;
   }
+  // Wide screens get a side dock next to the game (room, players, chat).
+  // Narrower screens get a chat button in the header that opens a drop-down sheet.
+  const wideMQ = matchMedia('(min-width:1100px)');
+  let dockEl = null, docked = false;
+  function placeChat() {
+    const u = chatUI; docked = !!(u && !u.inline && wideMQ.matches && room);
+    if (u && !u.inline) {
+      if (docked) {
+        if (!dockEl) { dockEl = document.createElement('aside'); dockEl.id = 'gdock'; dockEl.className = 'gdock'; dockEl.innerHTML = '<section class="gdRoom" id="gdRoom"></section>'; document.body.append(dockEl) }
+        if (u.box.parentNode !== dockEl) dockEl.append(u.box);
+        u.box.classList.remove('floating'); u.box.hidden = false; u.btn.hidden = true; dockEl.hidden = false; unread = 0;
+      } else {
+        if (dockEl) dockEl.hidden = true;
+        u.box.classList.add('floating'); if (u.box.parentNode !== document.body) document.body.append(u.box);
+        const bar = document.querySelector('.top .row'); if (bar && u.btn.parentNode !== bar) { bar.prepend(u.btn); u.btn.classList.add('inHead') }
+        u.btn.hidden = !room; u.box.hidden = !(room && chatOpen);
+      }
+      renderChat();
+    }
+    document.body.classList.toggle('docked', docked);
+    document.documentElement.style.setProperty('--dockW', docked ? '316px' : '0px');
+    renderDock();
+  }
+  function renderDock() {
+    const el = document.getElementById('gdRoom'); if (!el || !docked || !room) return;
+    el.innerHTML = `<div class="gdHead"><div><small>Room code</small><b>${room.code}</b></div><button class="ghost" id="gdCopy">Copy invite</button></div>
+      <div class="gdMembers">${room.members.map(x => `<div class="gdm${x.online ? '' : ' off'}">${avatar(x)}<span class="nm">${esc(x.name)}${x.id === me.id ? ' (you)' : ''}</span>${x.id === room.host ? '<b title="Host">👑</b>' : ''}<i title="${x.online ? 'Online' : 'Offline'}"></i></div>`).join('')}</div>`;
+    document.getElementById('gdCopy').onclick = () => navigator.clipboard?.writeText(location.origin + location.pathname + '?room=' + room.code).then(() => toast('Invite link copied'));
+  }
+  // Games size themselves from --topH (header height) and --dockW (side dock width).
+  function measureTop() { const t = document.querySelector('.top'); if (t) document.documentElement.style.setProperty('--topH', t.offsetHeight + 'px') }
+  addEventListener('resize', measureTop);
   function setOpen(o) { chatOpen = o; const u = chatRoot(); if (!u || u.inline) return; u.box.hidden = !o; u.btn.classList.toggle('on', o); if (o) { unread = 0; u.btn.querySelector('.chatPeek').hidden = true; renderChat(); u.box.querySelector('input').focus() } else renderChat() }
   function renderChat() {
     const u = chatRoot(); if (!u) return;
@@ -92,7 +126,7 @@ const Net = (() => {
   }
   function gotChat(m) {
     const u = chatRoot(); if (!u) return;
-    if (!u.inline && !chatOpen && !(me && m.id === me.id)) {
+    if (!u.inline && !docked && !chatOpen && !(me && m.id === me.id)) {
       unread++; const p = u.btn.querySelector('.chatPeek'); p.textContent = m.name + ': ' + m.text; p.hidden = false;
       clearTimeout(peekT); peekT = setTimeout(() => p.hidden = true, 4000);
     }
@@ -212,7 +246,8 @@ const Net = (() => {
   function header() {
     const brand = document.querySelector('.top .brand');
     if (brand && !brand.querySelector('.home')) brand.insertAdjacentHTML('afterbegin', '<a class="home" href="/" title="Game Night Arcade home"><img src="/logo.svg" alt="Game Night Arcade"></a>');
-    if (chatUI && !chatUI.inline) { chatUI.btn.hidden = !room; if (!room) { chatUI.box.hidden = true; chatOpen = false } }
+    if (chatUI && !chatUI.inline && !room) chatOpen = false;
+    placeChat();
     const bar = document.querySelector('.top .row');
     if (!bar || !me) return;
     if (!document.getElementById('sfxBtn')) {
@@ -222,7 +257,7 @@ const Net = (() => {
     }
     let chip = document.getElementById('netChip');
     if (!chip) { chip = document.createElement('button'); chip.id = 'netChip'; chip.className = 'ghost netchip'; bar.prepend(chip) }
-    chip.innerHTML = (room ? `Room <b>${room.code}</b> · ${room.members.filter(x => x.online).length} online` : 'Not in a room') + ' ' + avatar(me);
+    chip.innerHTML = (room ? `Room <b>${room.code}</b><span class="ncOn"> · ${room.members.filter(x => x.online).length} online</span>` : 'Not in a room') + ' ' + avatar(me);
     chip.onclick = () => { if (room) navigator.clipboard?.writeText(location.origin + location.pathname + '?room=' + room.code).then(() => toast('Invite link copied')) };
     const ng = document.getElementById('newGame');
     if (ng) { ng.textContent = 'Back to lobby'; ng.hidden = !(N.isHost && room && room.started); ng.onclick = N.toLobby }
