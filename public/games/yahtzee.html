@@ -45,11 +45,11 @@ function score(cat,d){const cnt=[0,0,0,0,0,0,0];d.forEach(v=>cnt[v]++);const sum
 const upperSum=c=>UPPER.reduce((a,k)=>a+(c[k]||0),0);
 const total=p=>{const up=upperSum(p.card);return up+(up>=63?35:0)+CATS.slice(6).reduce((a,[k])=>a+(p.card[k]||0),0)+(p.yb||0)};
 // ---- Host game logic ----
-function start(players){S={players:players.slice(0,6).map((p,i)=>({name:p.name,uid:p.uid,bot:p.bot,color:PCOL[i%6],card:{},yb:0})),turn:0,dice:[1,1,1,1,1],held:[false,false,false,false,false],rolls:0,rollN:0,round:1,phase:'play',last:null,msg:players[0].name+', roll the dice!'};done()}
+function start(players,o){o=o||{};S={players:players.slice(0,6).map((p,i)=>({extra:(o.boosts&&o.boosts[p.uid]||[]).includes('b_yz_roll')?1:0,name:p.name,uid:p.uid,bot:p.bot,color:PCOL[i%6],card:{},yb:0})),turn:0,dice:[1,1,1,1,1],held:[false,false,false,false,false],rolls:0,rollN:0,round:1,phase:'play',last:null,msg:players[0].name+', roll the dice!'};done()}
 function done(){render();scheduleBot()}
-function roll(){if(S.phase!=='play'||S.rolls>=3)return;S.dice=S.dice.map((v,i)=>S.held[i]&&S.rolls?v:1+(Math.random()*6|0));if(!S.rolls)S.held=[false,false,false,false,false];S.rolls++;S.rollN++;
+function roll(){if(S.phase!=='play')return;if(S.rolls>=3){const p=S.players[S.turn];if(!(p.extra>0)||S.rolls>3)return;p.extra--;S.msg='⚡ Bonus reroll! '}S.dice=S.dice.map((v,i)=>S.held[i]&&S.rolls?v:1+(Math.random()*6|0));if(!S.rolls)S.held=[false,false,false,false,false];S.rolls++;S.rollN++;
   S.msg=S.rolls<3?'Tap dice to hold them, then roll again or pick a score.':'Last roll! Pick a box on your scorecard.';done()}
-function hold(i){if(S.phase!=='play'||!S.rolls||S.rolls>=3||!(i>=0&&i<5))return;S.held[i]=!S.held[i];render()}
+function hold(i){if(S.phase!=='play'||!S.rolls||(S.rolls>=3&&!(S.rolls===3&&S.players[S.turn].extra>0))||!(i>=0&&i<5))return;S.held[i]=!S.held[i];render()}
 function take(cat){const p=S.players[S.turn];if(S.phase!=='play'||!S.rolls||!CATS.some(c=>c[0]===cat)||p.card[cat]!=null)return;
   let v=score(cat,S.dice);if(Math.max(...[1,2,3,4,5,6].map(n=>S.dice.filter(x=>x===n).length))===5&&p.card.yahtzee===50){p.yb+=100;S.msg='Yahtzee bonus +100! '}else S.msg='';
   p.card[cat]=v;S.last={p:S.turn,cat,v};S.msg+=p.name+' scores '+v+' for '+CATS.find(c=>c[0]===cat)[1]+'.';
@@ -82,14 +82,14 @@ function sfx(){if(!S)return;const me=Net.mySeat();SFX.diff('yz',{r:S.rollN,held:
   else if(b.turn!==a.turn&&b.turn===me)setTimeout(()=>SFX.play('turn'),300)})}
 function render(){if(!S)return;sfx();const me=Net.mySeat(),p=S.players[S.turn],mine=S.phase==='play'&&S.turn===me&&!p.bot;
   const tb=$('turnbar');tb.textContent=S.phase==='over'?'Game over':mine?'Your turn · round '+Math.min(13,S.round)+' of 13':p.name+'’s turn · round '+Math.min(13,S.round)+' of 13';tb.className='turnbar'+(mine?' mine':'');
-  if(S.rollN!==lastRoll){const fresh=lastRoll===0&&S.rollN>1;lastRoll=S.rollN;if(fresh)tray.set(S.dice);else tray.roll(S.dice.map((v,i)=>S.held[i]&&S.rolls>1?null:v))}
+  if(S.rollN!==lastRoll){const fresh=lastRoll===0&&S.rollN>1;lastRoll=S.rollN;if(fresh)tray.set(S.dice);else{{const ds=(Net.cosOf(S.players[S.turn].uid)||{}).dice;[tray.el].forEach(e=>{if(ds){e.style.setProperty('--dc',ds.color);e.style.setProperty('--pc',ds.pip)}else{e.style.removeProperty('--dc');e.style.removeProperty('--pc')}})}tray.roll(S.dice.map((v,i)=>S.held[i]&&S.rolls>1?null:v))}}
   if(!S.rollN)tray.set(S.dice);
   [...tray.el.children].forEach((d,i)=>{d.classList.toggle('held',!!S.held[i]&&S.rolls>0);d.onclick=()=>{if(mine&&S.rolls>0&&S.rolls<3)Net.act({a:'hold',i})}});
   $('tray').classList.toggle('can',mine&&S.rolls>0&&S.rolls<3);
   $('holdLbls').style.setProperty('--s',tray.el.style.getPropertyValue('--s'));$('holdLbls').innerHTML=S.held.map(h=>`<span class="${h&&S.rolls>0?'on':''}">HELD</span>`).join('');
   $('rollsLeft').innerHTML=[0,1,2].map(k=>`<i class="${k<S.rolls?'used':''}" title="Rolls"></i>`).join('');
   $('tmsg').textContent=S.msg;
-  $('acts').innerHTML=S.phase==='over'?(Net.isHost?'<button class="primary" data-a="again">🔁 Play again</button>':''):mine?`<button class="primary${S.rolls<3?' go':''}" data-a="roll"${S.rolls>=3?' disabled':''}>🎲 ${S.rolls?'Roll again ('+(3-S.rolls)+' left)':'Roll dice'}</button>`:'';
+  $('acts').innerHTML=S.phase==='over'?(Net.isHost?'<button class="primary" data-a="again">🔁 Play again</button>':''):mine?(S.rolls===3&&p.extra>0?`<button class="primary go" data-a="roll">⚡ Bonus reroll (${p.extra} left)</button>`:`<button class="primary${S.rolls<3?' go':''}" data-a="roll"${S.rolls>=3?' disabled':''}>🎲 ${S.rolls?'Roll again ('+(3-S.rolls)+' left)':'Roll dice'}</button>`):'';
   $('acts').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>Net.act({a:b.dataset.a}));
   // Scorecard: everyone's column; on your turn your empty boxes preview what you'd score.
   const P=S.players,row=([k,n,h])=>`<tr><td title="${h}">${n}</td>${P.map((q,i)=>{const v=q.card[k];if(v!=null)return `<td class="got${S.last&&S.last.p===i&&S.last.cat===k?' new':''}">${v}</td>`;
@@ -102,6 +102,6 @@ function render(){if(!S)return;sfx();const me=Net.mySeat(),p=S.players[S.turn],m
   Net.sync()}
 Net.init({game:'yahtzee',title:'Yahtzee',min:1,max:6,bots:true,
   result:s=>s.phase==='over'?(s.players.length>1?s.winners:[]):null,
-  onStart:players=>start(players),onAction,getState:()=>S,
+  onStart:(players,o)=>start(players,o),onAction,getState:()=>S,
   onState:s=>{S=s;render()},onResume:s=>{S=s;lastRoll=0;done()}});
 </script></body></html>

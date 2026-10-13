@@ -32,6 +32,7 @@ main.wrap{max-width:1250px;padding-top:10px;padding-bottom:6px}
 .podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:10px 0}
 .podium div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:110px;border-radius:12px 12px 0 0;background:linear-gradient(#ffffff26,#ffffff0a);padding:10px 6px;font-weight:900}
 .podium div em{font-style:normal;font-size:2rem}.podium small{color:var(--accent)}
+.opt.gone{text-decoration:line-through}.fifty{margin-left:8px;padding:5px 10px;font-size:.82rem}
 </style></head><body>
 <header class="top"><div class="brand"><i>🧠</i> Trivia</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
 <main class="wrap"><div class="layout"><div class="stage" id="stage"></div>
@@ -43,9 +44,9 @@ let S=null,tick=null,animQ=-2;
 // ---- Host game logic: ready countdown → question → reveal → … → podium ----
 function start(players,o){o=o||{};const n=[5,10,15,20].includes(+o.count)?+o.count:10,sec=[10,15,20,30].includes(+o.time)?+o.time:15,cat=CATS.includes(o.cat)?o.cat:'all';
   const pool=shuffle(TRIVIA.map((_,i)=>i).filter(i=>cat==='all'||TRIVIA[i][0]===cat));
-  S={players:players.map((p,i)=>({name:p.name,uid:p.uid,bot:p.bot,color:PC[i%PC.length],score:0,streak:0,ans:null,at:0,gain:0})),order:pool.slice(0,Math.min(n,pool.length)),qi:-1,total:Math.min(n,pool.length),sec,cat,phase:'ready',left:3,q:null,opts:{count:n,time:sec,cat}};
+  S={players:players.map((p,i)=>({name:p.name,uid:p.uid,bot:p.bot,color:PC[i%PC.length],ll:(o.boosts&&o.boosts[p.uid]||[]).includes('b_trivia_5050')?1:0,hide:null,score:0,streak:0,ans:null,at:0,gain:0})),order:pool.slice(0,Math.min(n,pool.length)),qi:-1,total:Math.min(n,pool.length),sec,cat,phase:'ready',left:3,q:null,opts:{count:n,time:sec,cat}};
   clearInterval(tick);tick=setInterval(step,250);S.until=Date.now()+3000;render()}
-function ask(){S.qi++;const t=TRIVIA[S.order[S.qi]],opts=shuffle([2,3,4,5].map(k=>t[k]));S.q={cat:t[0],text:t[1],opts,correct:opts.indexOf(t[2])};
+function ask(){if(S)S.players.forEach(p=>p.hide=null);S.qi++;const t=TRIVIA[S.order[S.qi]],opts=shuffle([2,3,4,5].map(k=>t[k]));S.q={cat:t[0],text:t[1],opts,correct:opts.indexOf(t[2])};
   S.players.forEach(p=>{p.ans=null;p.at=0;p.gain=0});S.phase='question';S.until=Date.now()+S.sec*1000;S.left=S.sec;
   S.players.forEach((p,i)=>{if(p.bot)p.botAt=Date.now()+1500+Math.random()*(S.sec*1000-2500)});render()}
 function reveal(){S.phase='reveal';S.players.forEach(p=>{if(p.ans===S.q.correct){const frac=Math.max(0,(S.until-p.at)/(S.sec*1000));p.streak++;p.gain=Math.round(500+500*frac)+Math.min(300,(p.streak-1)*100);p.score+=p.gain}else{p.streak=0;p.gain=0}});
@@ -58,6 +59,7 @@ function step(){if(!S||!Net.isHost)return;const now=Date.now();
   else if(S.phase==='reveal'&&now>=S.until){if(S.qi+1>=S.total){S.phase='over';const m=Math.max(...S.players.map(p=>p.score));S.winners=S.players.map((p,i)=>p.score===m&&m>0?i:-1).filter(i=>i>=0);clearInterval(tick);render()}else ask()}}
 function onAction(seat,a){if(!S)return;
   if(a.a==='again'&&S.phase==='over'&&Net.isHost)return start(S.players,S.opts);
+  if(a.a==='fifty'&&seat>=0&&S.phase==='question'){const p=S.players[seat];if(!(p.ll>0)||p.ans!=null||p.hide)return;p.ll--;p.hide=shuffle([0,1,2,3].filter(i=>i!==S.q.correct)).slice(0,2);return render()}
   if(a.a==='ans'&&seat>=0&&S.phase==='question'){const p=S.players[seat],i=+a.i;if(p.ans!=null||!(i>=0&&i<4))return;p.ans=i;p.at=Date.now();render();if(S.players.every(q=>q.ans!=null))reveal()}}
 // ---- UI ----
 function sfx(){if(!S)return;const me=Net.mySeat(),p=S.players[me];SFX.diff('tv',{ph:S.phase,qi:S.qi,left:S.left,n:S.players.filter(q=>q.ans!=null).length},(a,b)=>{
@@ -77,9 +79,9 @@ function render(){if(!S)return;sfx();const me=Net.mySeat(),p=S.players[me];let h
   else{const q=S.q,rev=S.phase==='reveal',mineA=p?p.ans:null,answered=S.players.filter(x=>x.ans!=null).length;
     h=`<div class="qtop"><span class="qnum">Question ${S.qi+1} of ${S.total}</span><span class="cat">${esc(q.cat)}</span>${rev?'':`<div class="timer${S.left<=5?' low':''}" style="--p:${Math.round(S.left/S.sec*100)}"><b>${S.left}</b></div>`}</div>
       <div class="qcard${animQ!==S.qi?' anim':''}">${esc(q.text)}</div>
-      <div class="opts">${q.opts.map((o,i)=>{const pickers=rev?S.players.filter(x=>x.ans===i):[];return `<button class="opt o${i}${mineA===i?' mine':''}${rev?(i===q.correct?' right':' dim'):''}" data-i="${i}"${mineA!=null||rev||!p?' disabled':''}><span class="sh">${SHAPES[i]}</span><span>${esc(o)}</span>${rev&&i===q.correct?'<span class="tick">✓</span>':''}${pickers.length?`<span class="who">${pickers.map(x=>`<i style="background:${x.color}" title="${esc(x.name)}">${esc(x.name[0].toUpperCase())}</i>`).join('')}</span>`:''}</button>`}).join('')}</div>
-      ${rev?(p?`<div class="gain ${p.gain?'ok':'no'}">${p.gain?'+'+p.gain+(p.streak>1?' · 🔥 '+p.streak+' in a row':''):mineA==null?'Too slow!':'Not quite!'}</div>`:''):`<div class="status">${!p?'You are watching.':mineA!=null?'Locked in ✓ Waiting for the others…':'Pick an answer!'} · ${answered}/${S.players.length} answered</div>`}`}
-  $('stage').innerHTML=h;if(S.q)animQ=S.qi;
+      <div class="opts">${q.opts.map((o,i)=>{const pickers=rev?S.players.filter(x=>x.ans===i):[];const gone=!rev&&p&&p.hide&&p.hide.includes(i);return `<button class="opt o${i}${mineA===i?' mine':''}${rev?(i===q.correct?' right':' dim'):gone?' dim gone':''}" data-i="${i}"${mineA!=null||rev||!p||gone?' disabled':''}><span class="sh">${SHAPES[i]}</span><span>${esc(o)}</span>${rev&&i===q.correct?'<span class="tick">✓</span>':''}${pickers.length?`<span class="who">${pickers.map(x=>`<i style="background:${x.color}" title="${esc(x.name)}">${esc(x.name[0].toUpperCase())}</i>`).join('')}</span>`:''}</button>`}).join('')}</div>
+      ${rev?(p?`<div class="gain ${p.gain?'ok':'no'}">${p.gain?'+'+p.gain+(p.streak>1?' · 🔥 '+p.streak+' in a row':''):mineA==null?'Too slow!':'Not quite!'}</div>`:''):`<div class="status">${!p?'You are watching.':mineA!=null?'Locked in ✓ Waiting for the others…':'Pick an answer!'} · ${answered}/${S.players.length} answered${p&&p.ll>0&&mineA==null&&!p.hide?' <button class="ghost fifty" id="fifty">🌓 Use 50/50</button>':''}</div>`}`}
+  $('stage').innerHTML=h;if(S.q)animQ=S.qi;if($('fifty'))$('fifty').onclick=()=>Net.act({a:'fifty'});
   $('stage').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>Net.act({a:'ans',i:+b.dataset.i}));
   if($('again'))$('again').onclick=()=>Net.act({a:'again'});
   const ranked=[...S.players.map((q,i)=>({q,i}))].sort((a,b)=>b.q.score-a.q.score);
@@ -95,5 +97,5 @@ Net.init({game:'trivia',title:'Trivia',min:1,max:12,bots:true,
   onState:s=>{S=s;render()},
   onResume:s=>{S=s;clearInterval(tick);if(S.phase!=='over'){S.until=Date.now()+Math.max(1,S.left)*1000;tick=setInterval(step,250)}render()},
   // Players can't see the right answer, or what others picked, until the reveal.
-  redact:(s,seat)=>{if(s.phase==='question'&&s.q){s.q.correct=-1;s.players.forEach((p,i)=>{if(i!==seat&&p.ans!=null)p.ans=-1})}s.order=[];return s}});
+  redact:(s,seat)=>{s.players.forEach((p,i)=>{if(i!==seat)p.hide=null});if(s.phase==='question'&&s.q){s.q.correct=-1;s.players.forEach((p,i)=>{if(i!==seat&&p.ans!=null)p.ans=-1})}s.order=[];return s}});
 </script></body></html>

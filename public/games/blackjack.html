@@ -146,7 +146,7 @@ const dealerBJ=()=>S.dealer.length===2&&val(S.dealer)===21;
 function draw(){if(S.deck.length<30)S.deck=makeDeck(6);return S.deck.pop()}
 const newHand=(cards,bet,split)=>({cards,bet,split:!!split,done:false,status:'',res:''});
 const totalBet=p=>p.hands.length?p.hands.reduce((a,h)=>a+h.bet,0):p.bet;
-function start(players){shownOver=false;closeModal();S={players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,out:false,chips:1000,bet:50,hands:[],hi:0,inHand:false,ready:false})),dealer:[],deck:makeDeck(6),phase:'bet',turn:-1,round:0,msg:'Place your bet and press Ready.'};render()}
+function start(players,o){o=o||{};shownOver=false;closeModal();S={players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,out:false,chips:1000+((o.boosts&&o.boosts[p.uid]||[]).includes('b_chips')?500:0),bet:50,hands:[],hi:0,inHand:false,ready:false})),dealer:[],deck:makeDeck(6),phase:'bet',turn:-1,round:0,msg:'Place your bet and press Ready.'};render()}
 // ---- Ready check: every seated, connected player must be ready ----
 function isOnline(p){const m=Net.room&&Net.room.members.find(x=>x.id===p.uid);return !m||m.online}
 const needed=()=>S.players.filter(p=>!p.out&&isOnline(p));
@@ -340,7 +340,7 @@ function animateDealer(xs){
 addEventListener('keydown',e=>{if(!S||e.target.closest('input,textarea')||document.querySelector('.modal-back'))return;const k={h:'hit',s:'stand',d:'double',p:'split',enter:'ready'}[e.key.toLowerCase()];if(!k)return;const b=document.querySelector(`#acts [data-k="${k}"],#playActs [data-k="${k}"]`);if(b&&!b.disabled){e.preventDefault();b.click()}});
 addEventListener('resize',()=>{if(S)render()});
 Net.init({game:'blackjack',title:'Blackjack',min:1,max:5,
-  onStart:players=>start(players),onAction,getState:()=>S,
+  onStart:(players,o)=>start(players,o),onAction,getState:()=>S,
   onState:s=>{S=s;render()},
   onResume:s=>{S=s;if(S.phase==='dealer')dealerPlay();else render()},
   redact:(s)=>{s.deck=[];if(s.phase==='play'&&s.dealer[1])s.dealer[1]=null;return s}});

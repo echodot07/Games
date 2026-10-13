@@ -8,7 +8,11 @@ const crypto = require('crypto');
 const express = require('express');
 const { WebSocketServer } = require('ws');
 const Career = require('./lib/career');
+const Wallet = require('./lib/wallet');
 const Preferences = require('./lib/preferences');
+const Store = require('./lib/store');
+const Platform = require('./lib/platform');
+const Log = require('./lib/log');
 
 loadEnv();
 const PORT = Number(process.env.PORT) || 3000;
@@ -18,6 +22,11 @@ const CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
 const DEV_LOGIN = process.env.DEV_LOGIN === '1';
 const REDIRECT_URI = BASE_URL + '/auth/discord/callback';
 const GAMES = new Set(['ludo', 'minigolf', 'blackjack', 'three-card', 'eight-ball', 'uno', 'draw-guess', 'darts', 'world-monopoly', 'block-baron', 'holdem', 'connect4', 'battleship', 'codewords', 'yahtzee', 'trivia', 'chess', 'checkers', 'dots-boxes', 'twenty-questions', 'knockout', 'tanks', 'shuffleboard', 'mancala']);
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : __dirname;
+if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+// Discord user ids of admins (comma separated).
+const ADMIN_IDS = String(process.env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
+const APP_ENV = process.env.APP_ENV || (DEV_LOGIN ? 'development' : 'production');
 const MAX_MEMBERS = 12;
 const SESSION_MS = 30 * 864e5;
 const HOST_GRACE_MS = 8000;
@@ -33,13 +42,13 @@ function loadEnv() {
 }
 
 // ---- Sessions (persisted so a restart doesn't log everyone out) ----
-const SESSION_FILE = path.join(__dirname, '.sessions.json');
+const SESSION_FILE = path.join(DATA_DIR, '.sessions.json');
 const sessions = new Map(Object.entries(readJson(SESSION_FILE) || {}));
 let persistTimer = null;
 function readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }
 function persistSessions() {
   clearTimeout(persistTimer);
-  persistTimer = setTimeout(() => fs.writeFile(SESSION_FILE, JSON.stringify(Object.fromEntries(sessions)), () => {}), 500);
+  persistTimer = setTimeout(() => { try { Store.writeAtomic(SESSION_FILE, JSON.stringify(Object.fromEntries(sessions))) } catch (e) { console.error('Could not save sessions:', e.message) } }, 500);
 }
 function parseCookies(req) {
   const out = {};
@@ -70,13 +79,11 @@ function startSession(res, user) {
 function safeNext(next) { return typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') ? next : '/' }
 
 // ---- Friends (persisted): friend codes, requests and friend lists ----
-const SOCIAL_FILE = path.join(__dirname, '.friends.json');
-const social = Object.assign({ users: {}, friends: {}, requests: {} }, readJson(SOCIAL_FILE) || {});
-let socialTimer = null;
-function persistSocial() {
-  clearTimeout(socialTimer);
-  socialTimer = setTimeout(() => fs.writeFile(SOCIAL_FILE, JSON.stringify(social), () => {}), 500);
-}
+const socialStore = Store.open(path.join(DATA_DIR, '.friends.json'), { users: {}, friends: {}, requests: {} });
+const social = socialStore.data;
+const persistSocial = () => socialStore.save();
+// Log every session of a user out (account deletion, suspensions).
+function endSessions(uid) { for (const [sid, s] of sessions) if (s.user && s.user.id === uid) sessions.delete(sid); persistSessions() }
 function friendCode() {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', used = new Set(Object.values(social.users).map(u => u.code));
   let c; do c = Array.from({ length: 6 }, () => A[crypto.randomInt(A.length)]).join(''); while (used.has(c));
@@ -95,7 +102,7 @@ const areFriends = (a, b) => friendsOf(a).includes(b);
 const listOf = (obj, id) => obj[id] || (obj[id] = []);
 function link(a, b) { if (!areFriends(a, b)) { listOf(social.friends, a).push(b); listOf(social.friends, b).push(a) } }
 function unlinkReq(from, to) { social.requests[to] = (social.requests[to] || []).filter(x => x !== from) }
-const brief = id => { const u = social.users[id] || {}; return { id, name: u.name || 'Player', avatar: u.avatar || '' } };
+const brief = id => { const u = social.users[id] || {}; return { id, name: u.name || 'Player', avatar: u.avatar || '', cos: cosOf(id), clan: platform ? platform.clanTag(id) : null } };
 // Where a user is right now: the room they are connected to, if any.
 function presence(id) {
   for (const r of rooms.values()) if (r.members.some(m => m.id === id) && isOnline(r, id)) return { code: r.code, game: r.game, started: r.started, players: r.members.filter(m => isOnline(r, m.id)).length, friendsOnly: !!r.friendsOnly, private: !!r.private, host: r.host === id };
@@ -106,6 +113,46 @@ const onlineNow = id => [...wss.clients].some(ws => ws.user && ws.user.id === id
 // ---- HTTP routes ----
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 'loopback');
+// Basic hardening for every response.
+app.use((req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' });
+  next();
+});
+// Cross-site request protection: requests that change something must come from this site.
+// (Cookies are SameSite=Lax too; this also covers browsers that ignore that.) Stripe's webhook has no Origin.
+app.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.path === '/api/stripe/webhook') return next();
+  const origin = req.get('origin');
+  if (origin) { let host = ''; try { host = new URL(origin).host } catch { } if (host !== req.get('host')) return res.status(403).json({ error: 'Cross-site request blocked.' }) }
+  next();
+});
+let platform = null;
+app.get('/favicon.ico', (req, res) => res.redirect(301, '/logo.svg'));
+app.get('/healthz', (req, res) => res.json({ ok: true, env: APP_ENV, uptime: Math.round(process.uptime()), rooms: rooms.size, sockets: wss.clients.size }));
+// ---- Wallets (persisted): coins, owned cosmetics and boosts ----
+const walletStore = Store.open(path.join(DATA_DIR, '.wallet.json'), {}, 400);
+const wallets = walletStore.data;
+const persistWallets = () => walletStore.save();
+// Each wallet is normalized once and then reused, so every caller changes the same object.
+const ensuredWallets = new WeakSet();
+const walletOf = id => { let w = wallets[id]; if (!w || !ensuredWallets.has(w)) { w = wallets[id] = Wallet.ensure(w, id); ensuredWallets.add(w) } return w };
+const cosOf = id => wallets[id] ? Wallet.publicCos(wallets[id]) : {};
+const STRIPE_KEY = process.env.STRIPE_SECRET_KEY || '', STRIPE_WEBHOOK = process.env.STRIPE_WEBHOOK_SECRET || '';
+// Stripe tells us a checkout finished; coins are credited once per checkout session.
+app.post('/api/stripe/webhook', express.raw({ type: 'application/json', limit: '256kb' }), (req, res) => {
+  const payload = req.body.toString('utf8');
+  if (!Wallet.verifyStripe(payload, req.get('stripe-signature'), STRIPE_WEBHOOK)) return res.status(400).send('bad signature');
+  let ev; try { ev = JSON.parse(payload) } catch { return res.status(400).send('bad json') }
+  // Season passes, refunds and disputes are handled by the platform; coin packs here (as before).
+  // Saved to disk before Stripe hears back, so a crash means Stripe retries instead of a lost purchase.
+  if (platform && platform.onStripe(ev)) { Store.flushAll(); return res.json({ received: true }) }
+  if (ev.type === 'checkout.session.completed') {
+    const s = ev.data && ev.data.object || {}, uid = s.metadata && s.metadata.uid, pack = s.metadata && s.metadata.pack;
+    if (uid && pack && s.payment_status === 'paid') { const w = walletOf(uid), r = Wallet.creditPack(w, s.id, pack, { paymentIntent: s.payment_intent }); persistWallets(); Store.flushAll(); if (r.coins) notifyUser(uid, { t: 'coins', n: r.coins, coins: w.coins, why: 'purchase' }) }
+  }
+  res.json({ received: true });
+});
 app.use(express.json({ limit: '16kb' }));
 
 app.get('/auth/discord', (req, res) => {
@@ -161,7 +208,44 @@ app.get('/auth/logout', (req, res) => {
 app.get('/api/me', (req, res) => {
   const user = userOf(req);
   if (!user) return res.status(401).json({ error: 'login required', discord: !!(CLIENT_ID && CLIENT_SECRET), devLogin: DEV_LOGIN });
-  res.json({ user });
+  res.json({ user: { ...user, coins: wallets[user.id] ? wallets[user.id].coins : 0, cos: cosOf(user.id), clan: platform.clanTag(user.id), admin: platform.isAdmin(user.id) }, env: APP_ENV });
+});
+// ---- Shop: browse, buy with coins, equip cosmetics, turn boosts on or off, buy coins with Stripe ----
+const shopView = id => { const w = walletOf(id); return { coins: w.coins, owned: w.owned, equipped: w.equipped, boosts: w.boosts, armed: w.armed, cos: Wallet.publicCos(w) } };
+app.get('/api/shop', (req, res) => {
+  const user = userOf(req);
+  if (!user) return res.status(401).json({ error: 'login required' });
+  res.json({ catalog: Wallet.CATALOG.filter(it => !it.rotation), packs: Wallet.PACKS, payments: !!(STRIPE_KEY && STRIPE_WEBHOOK), wallet: shopView(user.id), twoCoin: Wallet.TWO_COIN });
+});
+const shopTimes = new Map();
+function shopAction(req, res, fn) {
+  const user = userOf(req);
+  if (!user) return res.status(401).json({ error: 'login required' });
+  const now = Date.now(), t = (shopTimes.get(user.id) || []).filter(x => now - x < 5000);
+  if (t.length >= 12) return res.status(429).json({ error: 'Slow down a little.' });
+  shopTimes.set(user.id, t.concat(now));
+  const w = walletOf(user.id), out = fn(w, req.body || {});
+  if (out.error) return res.status(400).json({ error: out.error });
+  persistWallets(); Store.flushAll(); refreshRooms(user.id);
+  res.json({ ok: true, wallet: shopView(user.id) });
+}
+app.post('/api/shop/buy', (req, res) => shopAction(req, res, (w, b) => Wallet.buy(w, String(b.item || ''))));
+app.post('/api/shop/equip', (req, res) => shopAction(req, res, (w, b) => Wallet.equip(w, String(b.slot || ''), b.item ? String(b.item) : null)));
+app.post('/api/shop/arm', (req, res) => shopAction(req, res, (w, b) => Wallet.arm(w, String(b.item || ''), !!b.on)));
+app.post('/api/shop/checkout', async (req, res) => {
+  const user = userOf(req);
+  if (!user) return res.status(401).json({ error: 'login required' });
+  if (!STRIPE_KEY || !STRIPE_WEBHOOK) return res.status(503).json({ error: 'Coin purchases are not set up yet.' });
+  const pack = Wallet.PACKS.find(p => p.id === String((req.body || {}).pack || ''));
+  if (!pack) return res.status(400).json({ error: 'Unknown pack.' });
+  try {
+    const body = new URLSearchParams({ mode: 'payment', 'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': 'usd', 'line_items[0][price_data][unit_amount]': String(pack.cents),
+      'line_items[0][price_data][product_data][name]': pack.label + ' · Game Night Arcade', success_url: BASE_URL + '/shop.html?paid=1', cancel_url: BASE_URL + '/shop.html?cancelled=1',
+      client_reference_id: user.id, 'metadata[uid]': user.id, 'metadata[pack]': pack.id });
+    const r = await fetch('https://api.stripe.com/v1/checkout/sessions', { method: 'POST', headers: { Authorization: 'Bearer ' + STRIPE_KEY, 'Content-Type': 'application/x-www-form-urlencoded' }, body }).then(x => x.json());
+    if (!r.url) throw new Error((r.error && r.error.message) || 'no checkout url');
+    res.json({ url: r.url });
+  } catch (e) { console.error('Stripe checkout failed:', e.message); res.status(502).json({ error: 'Could not start the payment. Try again later.' }) }
 });
 
 // Account-synced game library preferences: favorites, pins, custom order and recents.
@@ -193,8 +277,9 @@ app.post('/api/nickname', (req, res) => {
 });
 
 // ---- Stats (persisted): games played and won per player, weekly wins for leaderboards ----
-const STATS_FILE = path.join(__dirname, '.stats.json');
-const stats = Object.assign({ users: {}, weeks: {} }, readJson(STATS_FILE) || {});
+const STATS_FILE = path.join(DATA_DIR, '.stats.json');
+const statsStore = Store.open(STATS_FILE, { users: {}, weeks: {}, months: {} }, 800);
+const stats = statsStore.data;
 // One-time production migration: clear every player's career and leaderboard
 // progress while preserving accounts, sessions, friends, and room data.
 const PROGRESSION_RESET_VERSION = 1;
@@ -204,19 +289,14 @@ if (stats.resetVersion !== PROGRESSION_RESET_VERSION) {
   stats.resetVersion = PROGRESSION_RESET_VERSION;
   fs.writeFileSync(STATS_FILE, JSON.stringify(stats));
 }
-let statsTimer = null;
-function persistStats() { clearTimeout(statsTimer); statsTimer = setTimeout(() => fs.writeFile(STATS_FILE, JSON.stringify(stats), () => {}), 800) }
+const persistStats = () => statsStore.save();
 function weekKey(t = Date.now()) { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10) }
 function recordResult(game, players, winners, matchId) {
-  const wk = weekKey(), W = stats.weeks[wk] || (stats.weeks[wk] = {});
   const isDraw = winners.length !== 1;
   for (const id of players) {
     const opponents = players.filter(x => x !== id).map(x => brief(x).name);
     stats.users[id] = Career.applyMatch(stats.users[id], { id: matchId, game, won: winners.includes(id), draw: isDraw, opponents }).career;
   }
-  for (const id of winners) { const g = W[game] || (W[game] = {}); g[id] = (g[id] || 0) + 1 }
-  // Keep about three months of weekly boards.
-  const keys = Object.keys(stats.weeks).sort(); while (keys.length > 13) delete stats.weeks[keys.shift()];
   persistStats();
 }
 const sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
@@ -248,7 +328,9 @@ app.get('/api/profile/:id', (req, res) => {
   const id = req.params.id === 'me' ? user.id : String(req.params.id);
   if (!social.users[id]) return res.status(404).json({ error: 'Player not found.' });
   const s = Career.publicCareer(stats.users[id] || { createdAt: social.users[id].createdAt });
-  res.json({ ...brief(id), me: id === user.id, friend: areFriends(user.id, id), accountAge: social.users[id].createdAt || null, ...s,
+  const extra = platform.profileExtra(user.id, id);
+  if (extra.private) return res.json({ ...brief(id), me: false, friend: false, private: true, level: s.level, rank: s.rank, banner: extra.banner, clan: extra.clan });
+  res.json({ ...brief(id), me: id === user.id, friend: areFriends(user.id, id), accountAge: social.users[id].createdAt || null, ...s, ...extra,
     badges: BADGES.map(([key, icon, name, how, test]) => ({ key, icon, name, how, earned: !!test(s) })) });
 });
 app.get('/api/career', (req, res) => {
@@ -263,7 +345,7 @@ app.get('/api/leaderboard', (req, res) => {
   const game = String(req.query.game || 'all'), all = req.query.period === 'all', tally = {};
   if (all) for (const [id, s] of Object.entries(stats.users)) tally[id] = game === 'all' ? sum(s.won) : (s.won[game] || 0);
   else { const W = stats.weeks[weekKey()] || {}; for (const [g, m] of Object.entries(W)) if (game === 'all' || g === game) for (const [id, n] of Object.entries(m)) tally[id] = (tally[id] || 0) + n }
-  res.json({ week: weekKey(), top: Object.entries(tally).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, wins]) => ({ ...brief(id), wins })) });
+  res.json({ week: weekKey(), top: Object.entries(tally).filter(([id, n]) => n > 0 && social.users[id] && !social.users[id].deleted).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, wins]) => ({ ...brief(id), wins })) });
 });
 // Public rooms anyone can join or watch (private and friends-only rooms stay hidden unless you're a friend).
 app.get('/api/rooms', (req, res) => {
@@ -339,7 +421,8 @@ app.get('/api/room/:code', (req, res) => {
 // Pages are served with a version stamp on every local CSS/JS link (from the file's modified time),
 // so browsers and Cloudflare never keep an old stylesheet or script after a deploy.
 const PUBLIC_DIR = path.join(__dirname, 'public');
-app.get(/^\/(?:[\w-]+\/)*(?:[\w-]+(?:\.html)?)?$/, (req, res, next) => {
+const pagesRouter = express.Router();
+pagesRouter.get(/^\/(?:[\w-]+\/)*(?:[\w-]+(?:\.html)?)?$/, (req, res, next) => {
   let rel = req.path === '/' ? '/index.html' : req.path.endsWith('/') ? req.path + 'index.html' : req.path;
   if (!rel.endsWith('.html')) rel += '.html';
   const file = path.join(PUBLIC_DIR, rel);
@@ -353,18 +436,17 @@ app.get(/^\/(?:[\w-]+\/)*(?:[\w-]+(?:\.html)?)?$/, (req, res, next) => {
     res.set('Cache-Control', 'no-cache').type('html').send(html);
   });
 });
-app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
 // ---- Rooms ----
 const rooms = new Map();
 // Rooms (members, settings, chat and the latest game state) are saved to disk so a restart or deploy
 // doesn't end games: players reconnect, or reload the page, and carry on where they left off.
-const ROOMS_FILE = path.join(__dirname, '.rooms.json');
-const SAVED_FIELDS = ['code', 'game', 'host', 'friendsOnly', 'private', 'maxPlayers', 'members', 'started', 'state', 'views', 'chat', 'gameNo', 'reportedKeys'];
+const ROOMS_FILE = path.join(DATA_DIR, '.rooms.json');
+const SAVED_FIELDS = ['code', 'game', 'host', 'friendsOnly', 'private', 'maxPlayers', 'members', 'started', 'state', 'views', 'chat', 'gameNo', 'reportedKeys', 'boosts', 'ranked', 'tournament', 'seats', 'party', 'pending', 'awaySince'];
 let roomsTimer = null;
 function roomsJson() { return JSON.stringify({ savedAt: Date.now(), rooms: [...rooms.values()].map(r => Object.fromEntries(SAVED_FIELDS.map(k => [k, r[k] ?? null]))) }) }
 // At most one write a second, even while a host is sending many updates.
-function saveRooms() { if (roomsTimer) return; roomsTimer = setTimeout(() => { roomsTimer = null; fs.writeFile(ROOMS_FILE + '.tmp', roomsJson(), err => { if (!err) fs.rename(ROOMS_FILE + '.tmp', ROOMS_FILE, () => {}) }) }, 1000) }
+function saveRooms() { if (roomsTimer) return; roomsTimer = setTimeout(() => { roomsTimer = null; fs.writeFile(ROOMS_FILE + '.tmp', roomsJson(), err => { if (!err) fs.rename(ROOMS_FILE + '.tmp', ROOMS_FILE, () => {}) }) }, 1000); if (roomsTimer.unref) roomsTimer.unref() }
 function saveRoomsNow() { clearTimeout(roomsTimer); roomsTimer = null; try { fs.writeFileSync(ROOMS_FILE, roomsJson()) } catch (e) { console.error('Could not save rooms:', e.message) } }
 {
   const saved = readJson(ROOMS_FILE);
@@ -375,7 +457,13 @@ function saveRoomsNow() { clearTimeout(roomsTimer); roomsTimer = null; try { fs.
     if (rooms.size) console.log('Restored ' + rooms.size + ' room(s) from the last run.');
   }
 }
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { saveRoomsNow(); process.exit(0) });
+// Graceful shutdown: save everything, tell browsers to reconnect (they resume where they were), then exit.
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => {
+  saveRoomsNow();
+  try { if (platform) platform.flush(); Store.flushAll(); clearTimeout(persistTimer); Store.writeAtomic(SESSION_FILE, JSON.stringify(Object.fromEntries(sessions))) } catch (e) { console.error('Shutdown save failed:', e.message) }
+  for (const c of wss.clients) try { c.close(1012, 'restarting') } catch { }
+  setTimeout(() => process.exit(0), 150);
+});
 function newCode() {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let c;
@@ -384,9 +472,12 @@ function newCode() {
 }
 const isOnline = (room, uid) => (room.conns.get(uid) || new Set()).size > 0;
 function publicRoom(room) {
-  return { code: room.code, game: room.game, host: room.host, started: room.started, gameNo: room.gameNo || 0, friendsOnly: !!room.friendsOnly, private: !!room.private, maxPlayers: room.maxPlayers || null, members: room.members.map(m => ({ ...m, online: isOnline(room, m.id) })) };
+  return { code: room.code, game: room.game, host: room.host, started: room.started, gameNo: room.gameNo || 0, friendsOnly: !!room.friendsOnly, private: !!room.private, maxPlayers: room.maxPlayers || null, boosts: room.started ? room.boosts || {} : {}, ...platform.roomExtra(room), members: room.members.map(m => ({ ...m, online: isOnline(room, m.id), cos: cosOf(m.id), clan: platform.clanTag(m.id) })) };
 }
 function send(ws, msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)) }
+function notifyUser(uid, msg) { for (const c of wss.clients) if (c.user && c.user.id === uid) send(c, msg) }
+// New cosmetics show up right away in any room you're in.
+function refreshRooms(uid) { for (const r of rooms.values()) if (r.members.some(m => m.id === uid)) broadcastRoom(r) }
 function toUser(room, uid, msg) { for (const ws of room.conns.get(uid) || []) send(ws, msg) }
 function broadcastRoom(room) { for (const m of room.members) toUser(room, m.id, { t: 'room', room: publicRoom(room) }) }
 function viewFor(room, uid) { return room.views ? (room.views[uid] ?? room.views['*'] ?? null) : room.state }
@@ -437,16 +528,24 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 })
 server.on('upgrade', (req, socket, head) => {
   const user = new URL(req.url, 'http://x').pathname === '/ws' && userOf(req);
   if (!user) { socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); socket.destroy(); return }
+  if (platform.banned(user.id)) { socket.write('HTTP/1.1 403 Forbidden\r\n\r\n'); socket.destroy(); return }
+  // Only this site's pages may open a socket with the player's cookie.
+  const origin = req.headers.origin; if (origin) { let host = ''; try { host = new URL(origin).host } catch { } if (host !== req.headers.host) { socket.write('HTTP/1.1 403 Forbidden\r\n\r\n'); socket.destroy(); return } }
   wss.handleUpgrade(req, socket, head, ws => { ws.user = user; wss.emit('connection', ws) });
 });
 
 wss.on('connection', ws => {
   rememberUser(ws.user);
   send(ws, { t: 'hello', user: ws.user });
-  ws.on('close', () => detach(ws));
+  platform.onConnect(ws);
+  ws.on('close', () => { detach(ws); platform.onClose(ws) });
   ws.on('message', raw => {
     let msg;
     try { msg = JSON.parse(raw) } catch { return }
+    if (!msg || typeof msg !== 'object') return;
+    // Only game state may be large; every other message is small.
+    if (msg.t !== 'state' && raw.length > 8192) return;
+    if (platform.onMessage(ws, msg)) return;
     const uid = ws.user.id;
     const room = ws.room;
     const isHost = room && room.host === uid;
@@ -467,8 +566,11 @@ wss.on('connection', ws => {
         if (msg.game && r.game !== msg.game) return send(ws, { t: 'redirect', game: r.game, code: r.code });
         if (!r.members.some(m => m.id === uid)) {
           if (r.friendsOnly && !areFriends(r.host, uid)) return send(ws, { t: 'error', code: 'friends-only', msg: 'That room is for the host\x27s friends only. Ask them to add you as a friend.' });
-          if (r.members.length >= (r.maxPlayers || MAX_MEMBERS)) return send(ws, { t: 'error', code: 'full', msg: 'That room is full.' });
-          r.members.push({ id: uid, name: ws.user.name, avatar: ws.user.avatar });
+          const pol = platform.joinPolicy(r, uid);
+          if (pol.error) return send(ws, { t: 'error', code: 'no-room', msg: pol.error });
+          if (!pol.spectator && r.members.length >= (r.maxPlayers || MAX_MEMBERS)) return send(ws, { t: 'error', code: 'full', msg: 'That room is full.' });
+          if (r.members.length >= 40) return send(ws, { t: 'error', code: 'full', msg: 'That room is full.' });
+          r.members.push({ id: uid, name: ws.user.name, avatar: ws.user.avatar, ...(pol.spectator ? { spectator: true } : {}) });
         }
         if (ws.room !== r) { detach(ws); attach(r, ws) }
         send(ws, { t: 'chatlog', list: r.chat || [] });
@@ -484,15 +586,16 @@ wss.on('connection', ws => {
       }
       case 'chat': {
         if (!room) return;
-        const text = String(msg.text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
-        if (!text) return;
         const now = Date.now();
         ws.chatTimes = (ws.chatTimes || []).filter(t => now - t < 5000);
         if (ws.chatTimes.length >= 5) return send(ws, { t: 'error', msg: 'Slow down a little before sending more messages.' });
+        // Bad words are masked, links and repeats are dropped, chat-banned players can't talk.
+        const f = platform.filterRoomChat(ws, msg.text);
+        if (f.error) { if (f.error !== 'empty') send(ws, { t: 'error', msg: f.error }); return }
         ws.chatTimes.push(now);
-        const m = { id: uid, name: ws.user.name, avatar: ws.user.avatar, text, ts: now };
+        const m = { id: uid, name: ws.user.name, avatar: ws.user.avatar, text: f.text, ts: now, cos: cosOf(uid), clan: platform.clanTag(uid) };
         room.chat = (room.chat || []).concat(m).slice(-60);
-        for (const mem of room.members) toUser(room, mem.id, { t: 'chat', m });
+        for (const mem of room.members) if (platform.chatVisible(mem.id, uid)) toUser(room, mem.id, { t: 'chat', m });
         saveRooms();
         break;
       }
@@ -509,16 +612,26 @@ wss.on('connection', ws => {
         broadcastRoom(room);
         break;
       case 'leave':
-        if (room) { detach(ws); removeMember(room, uid) }
+        if (room) { platform.onLeave(room, uid); detach(ws); removeMember(room, uid) }
         break;
       case 'start':
-        if (!isHost) return;
+        if (!isHost || room.started) return;
+        // Ranked and tournament matches start only with both players here, and never with paid boosts.
+        if (room.seats && !room.seats.every(id => isOnline(room, id))) return send(ws, { t: 'error', msg: 'Waiting for your opponent to join.' });
+        if ((room.ranked && room.ranked.done) || (room.tournament && room.tournament.done)) return send(ws, { t: 'error', msg: 'This match is over. Find a new one from the menu.' });
         room.started = true; room.state = null; room.views = null; room.gameNo = (room.gameNo || 0) + 1;
+        room.boosts = {};
+        if (platform.onStart(room).allowBoosts) {
+          for (const m of room.members) if (!m.spectator && isOnline(room, m.id) && wallets[m.id]) { const used = Wallet.takeBoosts(walletOf(m.id), room.game); if (used.length) room.boosts[m.id] = used }
+          if (Object.keys(room.boosts).length) persistWallets();
+        }
         broadcastRoom(room); saveRooms();
         break;
       case 'lobby':
         if (!isHost) return;
         room.started = false; room.state = null; room.views = null;
+        // Watchers of the last game can play the next one (except in ranked or tournament matches).
+        if (!room.seats) for (const m of room.members) delete m.spectator;
         broadcastRoom(room); saveRooms();
         break;
       case 'action':
@@ -536,8 +649,14 @@ wss.on('connection', ws => {
         if (!players.length) return;
         room.reportedKeys = (room.reportedKeys || []).concat(key).slice(-60); recordResult(room.game, players, winners, room.code + ':' + key); saveRooms();
         for (const id of players) toUser(room, id, { t: 'progression', career: Career.publicCareer(stats.users[id]), match: stats.users[id].history[0] });
+        // Coins, challenges, season XP, ratings and the rest follow once other players confirm the result.
+        platform.onResult(room, { key, matchId: room.code + ':' + key, players, winners, bots: Number(msg.bots) || 0 });
         break;
       }
+      case 'confirm':
+        // Another player's browser saw the same game end; see platform.onConfirm.
+        if (room && room.started && Array.isArray(msg.winners)) platform.onConfirm(ws, room, msg);
+        break;
       case 'quick': {
         // Quick Play: the fullest open public room of this game with a free seat, if any.
         if (!GAMES.has(msg.game)) return;
@@ -548,7 +667,7 @@ wss.on('connection', ws => {
       }
       case 'invite': {
         const to = String(msg.to || '');
-        if (!room || !areFriends(uid, to)) return;
+        if (!room || !areFriends(uid, to) || !platform.mayInvite(uid, to)) return;
         const inv = { from: uid, name: ws.user.name, avatar: ws.user.avatar, game: room.game, code: room.code, ts: Date.now() };
         invites.set(to, invitesFor(to).filter(x => x.from !== uid).concat(inv).slice(-5));
         for (const c of wss.clients) if (c.user && c.user.id === to) send(c, { t: 'invite', inv });
@@ -557,24 +676,36 @@ wss.on('connection', ws => {
       }
       case 'react': {
         const REACTS = ['😂', '🔥', '😡', '👏', '😮', '❤️', '👍', '🎉'];
-        if (!room || !REACTS.includes(msg.e)) return;
+        // Extra emoji come from emote packs the player owns (reaction pack, season packs, shop packs).
+        if (!room || !(REACTS.includes(msg.e) || (wallets[uid] && Wallet.emotesOf(walletOf(uid)).includes(msg.e)))) return;
         const now = Date.now();
         ws.reactTimes = (ws.reactTimes || []).filter(t => now - t < 3000);
         if (ws.reactTimes.length >= 4) return;
         ws.reactTimes.push(now);
-        for (const m of room.members) toUser(room, m.id, { t: 'react', e: msg.e, id: uid, name: ws.user.name });
+        for (const m of room.members) toUser(room, m.id, { t: 'react', e: msg.e, id: uid, name: ws.user.name, cos: cosOf(uid) });
         break;
       }
       case 'state':
         if (!isHost || !room.started) return;
         room.state = msg.full;
         room.views = msg.views || null;
-        for (const m of room.members) if (m.id !== uid) toUser(room, m.id, { t: 'state', s: viewFor(room, m.id) });
+        for (const m of room.members) if (m.id !== uid) {
+          const delay = platform.spectatorDelay(room, m.id), msg2 = { t: 'state', s: viewFor(room, m.id) };
+          if (delay) setTimeout(() => toUser(room, m.id, msg2), delay); else toUser(room, m.id, msg2);
+        }
         saveRooms();
         break;
     }
   });
 });
+
+platform = Platform.init({ app, DATA_DIR, userOf, social, stats, wallets, walletOf, persistWallets, persistStats, persistSocial, cosOf, brief, areFriends, friendsOf, notifyUser, rooms, isOnline, broadcastRoom, toUser, saveRooms, newCode, GAMES, BASE_URL, ADMIN_IDS, STRIPE_KEY, STRIPE_WEBHOOK, onlineNow, wss, refreshRooms, endSessions });
+// Pages and static files are registered after the API so API routes always win.
+app.use(pagesRouter);
+app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
+app.use((err, req, res, next) => { Log.error('request failed', { url: req.path, err: err.message }); res.status(err.status || 500).json({ error: err.status === 400 ? 'Bad request.' : 'Something went wrong.' }) });
+process.on('unhandledRejection', e => Log.error('unhandled rejection', { err: String(e && e.message || e) }));
 
 // HOST=127.0.0.1 keeps the app private when it sits behind a reverse proxy.
 server.listen(PORT, process.env.HOST || undefined, () => {

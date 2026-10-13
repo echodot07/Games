@@ -1,0 +1,326 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Arcade Hub</title><meta name="description" content="Challenges, season pass, ranked, tournaments, parties and clans."><link rel="icon" type="image/svg+xml" href="logo.svg"><link rel="stylesheet" href="games/common.css"><style>
+main{max-width:1180px;margin:0 auto;padding:18px 16px 60px}main:focus{outline:none}
+.uchip{display:flex;align-items:center;gap:8px}.uchip .av{width:34px;height:34px}
+h1.sec{margin:6px 0 4px;font-size:clamp(1.5rem,3.6vw,2.2rem);letter-spacing:-.03em}.lead{color:var(--muted);margin:0 0 16px}
+.card2{background:linear-gradient(165deg,#241e40,#1a1630);border:1px solid #3a3160;border-radius:18px;padding:16px;box-shadow:0 10px 26px #0005}
+.grid2{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.cols{display:grid;gap:14px;grid-template-columns:minmax(0,2fr) minmax(0,1fr)}@media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.bar{height:10px;border-radius:99px;background:#0f0c1d;overflow:hidden;border:1px solid #ffffff12}.bar i{display:block;height:100%;background:linear-gradient(90deg,#f5a524,#ff7ab6);border-radius:99px;transition:width .5s}
+.bar.g i{background:linear-gradient(90deg,#2fb36b,#5fd39a)}
+.ch{display:flex;gap:12px;align-items:center;padding:12px;border-radius:14px;background:#120f20;border:1px solid var(--line)}
+.ch.done{border-color:#2fb36b88}.ch.claimed{opacity:.6}.ch .tx{flex:1;min-width:0}.ch .tx b{display:block}.ch small{color:var(--muted)}
+.ch .rw2{font-weight:900;color:#ffd34d;white-space:nowrap;font-size:.86rem;text-align:right}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.cal div{text-align:center;padding:10px 4px;border-radius:12px;background:#120f20;border:1px solid var(--line);font-weight:800;font-size:.8rem}.cal div b{display:block;font-size:1.05rem;color:#ffd34d}.cal .past{opacity:.55}.cal .now{border-color:#f5a524;box-shadow:0 0 0 2px #f5a52455}
+.tabs2{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.tabs2 button{padding:8px 14px;border-radius:999px;border:1px solid #4a4166;background:#ffffff0a;color:var(--text);font-weight:800}.tabs2 button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.sk{border-radius:14px;background:linear-gradient(90deg,#1c1830,#2a2348,#1c1830);background-size:200% 100%;animation:sk 1.2s linear infinite;min-height:70px}@keyframes sk{to{background-position:-200% 0}}
+.empty2{padding:26px;text-align:center;color:var(--muted);border:1px dashed #4a4166;border-radius:16px}
+.errBox{padding:16px;border-radius:14px;background:#3a1a24;border:1px solid #7a3a44}
+/* Season pass */
+.passHead{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:20px;border-radius:22px;color:#fff;box-shadow:0 18px 50px #0008;margin-bottom:14px}
+.passHead h1{margin:0}.passHead .lvl{font-size:3rem;font-weight:900;line-height:1}.passHead .grow{flex:1;min-width:220px}
+.track{display:flex;gap:10px;overflow-x:auto;padding:6px 2px 14px;scroll-snap-type:x proximity}
+.lv{flex:none;width:150px;display:flex;flex-direction:column;gap:8px;scroll-snap-align:start}
+.lv .n{text-align:center;font-weight:900;color:var(--muted)}.lv.reached .n{color:#ffd34d}
+.rwc{position:relative;display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;padding:10px;border-radius:14px;background:#120f20;border:1px solid var(--line);min-height:150px}
+.rwc.prem{background:linear-gradient(170deg,#3a2a12,#1c140a);border-color:#f0b42955}.rwc .ic{font-size:1.8rem}.rwc small{color:var(--muted);font-size:.74rem;min-height:2.2em}
+.rwc.got{border-color:#2fb36b}.rwc.locked{opacity:.55}.rwc .lock{position:absolute;top:6px;right:8px;font-size:.8rem}
+.rwc button{padding:6px 10px;font-size:.8rem}
+/* Ranked */
+.rkGame{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:16px;background:#120f20;border:1px solid var(--line)}
+.rkGame.sel{border-color:#f5a524;box-shadow:0 0 0 2px #f5a52455}.rkGame .top3{display:flex;gap:10px;align-items:center}.rkGame .gi{font-size:1.8rem}
+.div{display:inline-flex;align-items:center;gap:6px;font-weight:900}.div i{font-style:normal;font-size:1.3rem}
+.ladder{display:flex;gap:6px;flex-wrap:wrap}.ladder span{padding:6px 10px;border-radius:10px;background:#ffffff0a;border:1px solid #3a3160;font-weight:800;font-size:.82rem}
+.queueBox{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px;border-radius:16px;background:linear-gradient(90deg,#3a2a6a,#5a2a5a);border:1px solid #7a5ab8}
+.spin{width:28px;height:28px;border-radius:50%;border:3px solid #ffffff33;border-top-color:#ffd27a;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin,.sk{animation:none}}
+/* Tables */
+.tbl{width:100%;border-collapse:collapse}.tbl th,.tbl td{padding:9px 8px;text-align:left;border-bottom:1px solid #2c2546;font-size:.9rem}.tbl th{color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:.05em}
+.tbl tr.me td{background:#f5a52418}.tbl .who{display:flex;align-items:center;gap:8px}.tbl .av{width:30px;height:30px;font-size:.8rem}
+.scroll{overflow-x:auto}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.ctl select,.ctl input{padding:9px 10px;border-radius:10px;border:1px solid #4a4166;background:#120f20;color:var(--text)}
+/* Bracket */
+.bracket{display:flex;gap:16px;overflow-x:auto;padding-bottom:10px}.bcol{flex:none;width:210px;display:flex;flex-direction:column;gap:10px;justify-content:space-around}.bcol h4{margin:0;color:var(--muted);font-size:.78rem;text-transform:uppercase}
+.bm{padding:8px;border-radius:12px;background:#120f20;border:1px solid var(--line);font-size:.85rem}.bm div{display:flex;align-items:center;gap:6px;padding:3px 0}.bm .w{font-weight:900;color:#5fd39a}.bm .l{opacity:.55}.bm.live{border-color:#ff6b6b;box-shadow:0 0 0 2px #ff6b6b44}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.72rem;font-weight:900;background:#ffffff14}.pill.live{background:#ff6b6b;color:#fff}.pill.ok{background:#2fb36b;color:#fff}.pill.gold{background:#ffd34d;color:#3a2600}
+/* Party, clans */
+.mem{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;background:#120f20;border:1px solid var(--line)}.mem .grow{flex:1;min-width:0}.mem .av{width:34px;height:34px}
+.chatLog{height:220px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:12px;background:#0f0c1d;border:1px solid var(--line)}.chatLog div{font-size:.9rem}
+.form2{display:grid;gap:10px}.form2 label{display:grid;gap:4px;font-weight:700;font-size:.86rem}.form2 input,.form2 select,.form2 textarea{padding:10px;border-radius:10px;border:1px solid #4a4166;background:#120f20;color:var(--text)}
+.emb{display:flex;gap:6px;flex-wrap:wrap}.emb button{font-size:1.3rem;padding:6px 8px;border-radius:10px;border:1px solid #4a4166;background:#120f20}.emb button.on{border-color:#f5a524;background:#f5a52422}
+.clanHead{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:18px;border-radius:20px;margin-bottom:12px}.clanHead .em{font-size:3rem}
+.feed{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}.feed div{font-size:.86rem;color:#d6cfee}.feed small{color:var(--muted);margin-right:6px}
+/* Achievements */
+.ach{display:flex;gap:10px;align-items:center;padding:10px;border-radius:14px;background:#120f20;border:1px solid var(--line)}.ach i{font-style:normal;font-size:1.7rem;width:40px;text-align:center}.ach.on{border-color:#b98bff88}.ach.off i{filter:grayscale(1);opacity:.6}
+.ach .tx{flex:1;min-width:0}.ach small{color:var(--muted)}
+.mst{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:14px;background:#120f20;border:1px solid var(--line)}.mst .hd{display:flex;align-items:center;gap:8px}.mst .lv2{margin-left:auto;font-weight:900;color:#ffd34d}
+.tiers{display:flex;gap:4px;flex-wrap:wrap}.tiers span{font-size:.7rem;padding:2px 6px;border-radius:6px;background:#ffffff0d;color:var(--muted)}.tiers span.got{background:#2fb36b33;color:#9ff0c4}
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #2c2546}.set small{display:block;color:var(--muted)}
+.set select{padding:8px;border-radius:10px;border:1px solid #4a4166;background:#120f20;color:var(--text)}
+input.sw{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:28px;border-radius:99px;background:#3a3354;border:2px solid #544a78;position:relative;cursor:pointer;transition:background .2s}input.sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}input.sw:checked{background:#2fb36b;border-color:#5fd39a}input.sw:checked::after{transform:translateX(24px)}input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style></head><body>
+<header class="top"><div class="brand"><a class="home" href="/" title="Game Night Arcade home"><img src="/logo.svg" alt="Game Night Arcade"></a> Arcade Hub</div><div class="row" id="topRight"><a class="ghost coinChip" href="/shop.html" title="Coins · open the shop">🪙 <b>…</b></a></div></header>
+<div id="nav"></div>
+<main id="view" tabindex="-1"><div class="sk" style="min-height:180px"></div></main>
+<script src="games/common.js"></script><script src="hub.js"></script><script>
+const H=Hub,e=H.esc,api=H.api;let ME=null,route='challenges',sub='',timer=null;
+const GAMES={};
+const bar=(cur,max,cls)=>`<div class="bar ${cls||''}" role="progressbar" aria-valuenow="${cur}" aria-valuemax="${max}"><i style="width:${Math.min(100,100*cur/Math.max(1,max))}%"></i></div>`;
+const err=m=>`<div class="errBox" role="alert">⚠️ ${e(m)} <button class="ghost" onclick="go()">Try again</button></div>`;
+const empty=m=>`<div class="empty2">${m}</div>`;
+const skel=n=>Array.from({length:n||3},()=>'<div class="sk"></div>').join('<div style="height:10px"></div>');
+const V=()=>document.getElementById('view');
+async function act(url,body,okMsg){const r=await api(url,body);if(r.error){H.toast(r.error);if(typeof SFX!=='undefined')SFX.play('error')}else if(okMsg){H.toast(okMsg)}if(typeof r.wallet==='number'&&ME){ME.coins=r.wallet;H.paintCoins()}return r}
+function header(){document.getElementById('topRight').innerHTML=`<a class="ghost coinChip" href="/shop.html" title="Coins · open the shop">🪙 <b>${ME.coins||0}</b></a><a class="uchip ghost" href="/" title="Home">${H.avatar(ME)}<span class="hideS">${H.name(ME)}</span></a>`;document.getElementById('nav').innerHTML=H.navHTML(route);H.mobileNav(route)}
+function setActive(){document.querySelectorAll('.siteNav a').forEach(a=>{if(a.dataset.k===route)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+async function go(){const h=(location.hash||'#challenges').slice(1).split('/');route=h[0]||'challenges';sub=h[1]||'';setActive();clearInterval(timer);V().innerHTML=skel(3);const fn=PAGES[route]||PAGES.challenges;try{await fn()}catch(x){console.error(x);V().innerHTML=err('This page could not load.')}V().focus({preventScroll:true})}
+addEventListener('hashchange',go);
+
+const PAGES={};
+// ---------------- Challenges + login calendar ----------------
+PAGES.challenges=async()=>{
+  const [c,l]=await Promise.all([api('/api/challenges'),api('/api/login')]);if(c.error)return V().innerHTML=err(c.error);
+  const item=x=>`<div class="ch${x.doneAt?' done':''}${x.claimed?' claimed':''}"><div class="tx"><b>${e(x.text)}</b>${bar(x.progress,x.target,x.doneAt?'g':'')}<small>${x.progress} / ${x.target}</small></div><div class="rw2">🪙 ${x.coins}<br><small>+${x.xp} XP</small></div>${x.claimed?'<span class="pill ok">Claimed</span>':x.doneAt?`<button class="primary" data-claim="${e(x.id)}">Claim</button>`:''}</div>`;
+  const doneW=c.weekly.list.filter(x=>x.doneAt).length;
+  V().innerHTML=`<h1 class="sec">✅ Challenges</h1><p class="lead">Daily challenges reset at midnight UTC (in <span data-until="${c.resets.daily}">${H.left(c.resets.daily)}</span>). Weekly missions reset Monday (in <span data-until="${c.resets.weekly}">${H.left(c.resets.weekly)}</span>). Progress comes only from finished games; wins count against other people, not bots.</p>
+  <div class="cols"><div class="card2"><h2 style="margin-top:0">Today</h2><div class="form2">${c.daily.list.map(item).join('')}</div>
+    <h2>This week <small class="muted">${doneW} of ${c.weekly.list.length} done</small></h2><div class="form2">${c.weekly.list.map(item).join('')}</div>
+    <h3>Bonus chests</h3><div class="grid2">${c.bonus.map(b=>`<div class="ch${b.ready?' done':''}"><div class="tx"><b>Finish ${b.need} missions</b><small>🪙 ${b.coins} · +${b.xp} XP</small></div>${b.claimed?'<span class="pill ok">Claimed</span>':`<button class="primary" data-bonus="${b.id}"${b.ready?'':' disabled'}>Open</button>`}</div>`).join('')}</div></div>
+  <div class="card2" id="loginBox">${l.error?empty('Login rewards are turned off.'):loginHTML(l)}</div></div>`;
+  V().querySelectorAll('[data-claim]').forEach(b=>b.onclick=async()=>{b.disabled=true;const r=await act('/api/challenges/'+encodeURIComponent(b.dataset.claim)+'/claim');if(r.ok&&!r.dup){H.card('🎁','Reward claimed','+'+r.coins+' 🪙 · +'+r.xp+' XP'+(r.seasonXp?' · +'+r.seasonXp+' season XP':''),{cls:'gold'});SFX.play('coin')}go()});
+  V().querySelectorAll('[data-bonus]').forEach(b=>b.onclick=async()=>{b.disabled=true;const r=await act('/api/challenges/bonus/'+b.dataset.bonus+'/claim');if(r.ok&&!r.dup){H.card('🎁','Bonus chest opened','+'+r.coins+' 🪙 · +'+r.xp+' XP',{cls:'gold'});SFX.play('win')}go()});
+  bindLogin();
+};
+function loginHTML(l){return `<h2 style="margin-top:0">📆 Daily login</h2><p class="muted" style="margin-top:0">Streak: <b>${l.streak}</b> day${l.streak===1?'':'s'} · best ${l.best}. Miss one day and your streak is saved once a week.</p>
+  <div class="cal">${l.calendar.map((c,i)=>`<div class="${i+1<l.day||(i+1===l.day&&l.claimedToday)?'past':''}${i+1===l.day?' now':''}">Day ${i+1}<b>${c}</b>${i===6?'+🎁':''}</div>`).join('')}</div>
+  <button class="primary wide" style="margin-top:12px" id="claimLogin"${l.claimedToday?' disabled':''}>${l.claimedToday?'Come back tomorrow ✓':'Claim day '+l.day}</button>
+  <div class="eyebrow" style="margin-top:14px">Streak badges</div><div class="row">${l.badges.map(b=>`<span class="pill ${b.earned?'gold':''}">${b.earned?'🏅':'🔒'} ${b.days} days</span>`).join('')}</div>`}
+function bindLogin(){const b=document.getElementById('claimLogin');if(b)b.onclick=async()=>{b.disabled=true;const r=await act('/api/login/claim',{tz:new Date().getTimezoneOffset()});if(r.ok&&!r.dup){H.card('📆','Day '+r.day+' reward','+'+r.coins+' 🪙'+(r.items&&r.items.length?' · new cosmetic!':'')+(r.grace?' · streak saved':''),{cls:'gold'});SFX.play('coin')}document.getElementById('loginBox').innerHTML=loginHTML(r.view||await api('/api/login'));bindLogin()}}
+
+// ---------------- Season pass ----------------
+PAGES.pass=async()=>{
+  const d=await api('/api/seasons/progress');if(d.error)return V().innerHTML=err(d.error);
+  const s=d.season,p=d.progress,th=s.theme;
+  const desc=r=>r.item&&r.itemInfo?`<span class="ic">${e(r.itemInfo.icon)}</span><b style="font-size:.82rem">${e(r.itemInfo.name)}</b><span class="rarTag rar-${e(r.itemInfo.rarity||'common')}">${e(r.itemInfo.rarity||'')}</span>`:r.boost?`<span class="ic">⚡</span><b style="font-size:.82rem">XP booster ×${r.boost}</b><small>+50% season XP for ${r.boost} matches</small>`:`<span class="ic">🪙</span><b>${r.coins} coins</b>`;
+  const card=(l,track)=>{const r=l[track],key=(track==='free'?'f':'p')+l.level,got=p.claimed[key],reached=p.level>=l.level,locked=track==='premium'&&!p.premium;
+    return `<div class="rwc ${track==='premium'?'prem':''}${got?' got':''}${!reached||locked?' locked':''}">${locked?'<span class="lock">🔒</span>':''}${desc(r)}${r.coins&&r.item?`<small>+${r.coins} 🪙</small>`:''}${r.itemInfo?`<button class="ghost" data-prev="${e(r.item)}">Preview</button>`:''}${got?'<span class="pill ok">Claimed</span>':reached&&!locked?`<button class="primary" data-cl="${l.level}" data-tr="${track}">Claim</button>`:''}</div>`};
+  V().innerHTML=`<div class="passHead" style="background:linear-gradient(120deg,${th.c1},${th.c2})"><div style="font-size:3rem">${th.emoji}</div><div class="grow"><div class="eyebrow" style="color:#fff">Season ${s.n} · ends in <span data-until="${s.end}">${H.left(s.end)}</span></div><h1>${e(th.name)}</h1>${bar(p.current,p.next)}<small>${p.current} / ${p.next} XP to the next level${p.boost?' · ⚡ booster: '+p.boost+' matches':''}</small></div><div style="text-align:center"><div class="lvl">${p.level}</div><small>of ${s.levels}</small></div></div>
+  <div class="cols"><div class="card2"><h2 style="margin-top:0">Rewards</h2><p class="muted" style="margin-top:0">Earn season XP by finishing games (+60), winning against people (+60), daily challenges (+150) and weekly missions (+400). Top row is free for everyone.</p>
+    <div class="row" style="margin-bottom:8px"><button class="secondary" id="claimAll">Claim everything available</button></div>
+    <div class="track" tabindex="0" aria-label="Season reward track">${d.track.map(l=>`<div class="lv${p.level>=l.level?' reached':''}"><div class="n">Lv ${l.level}</div>${card(l,'free')}${card(l,'premium')}</div>`).join('')}</div></div>
+  <div class="card2">${p.premium?`<h2 style="margin-top:0">👑 Premium active</h2><p class="muted">Thanks for supporting the arcade! Premium rewards are cosmetic and coins only; they never change how a game plays, and ranked matches never use boosts.</p>`:`<h2 style="margin-top:0">👑 Premium pass</h2><p class="muted">Unlock the bottom row: animated name, elite frame and banner, emotes, a season token, dice and a victory effect, plus extra coins. Cosmetic only, never pay-to-win in ranked.</p>
+    <button class="primary wide" id="buyCoins">Unlock for 🪙 ${s.premiumCoins}</button>${s.payments?`<button class="secondary wide" style="margin-top:8px" id="buyCard">Unlock for $${(s.premiumCents/100).toFixed(2)} (card)</button><p class="muted" style="font-size:.78rem">Paid securely with Stripe. One purchase for season ${s.n}. Refund questions: contact the arcade admins.</p>`:''}`}
+    ${p.history.length?`<h3>Past seasons</h3>${p.history.slice().reverse().map(h=>`<div class="set"><span>Season ${h.n}</span><b>Level ${h.level}${h.premium?' · 👑':''}</b></div>`).join('')}`:''}</div></div>`;
+  V().querySelectorAll('[data-cl]').forEach(b=>b.onclick=async()=>{b.disabled=true;const r=await act('/api/seasons/rewards/'+b.dataset.cl+'/claim',{track:b.dataset.tr});if(r.ok&&!r.dup){H.card('🎫','Level '+b.dataset.cl+' reward',[r.coins?'+'+r.coins+' 🪙':'',r.items&&r.items.length?'New cosmetic unlocked':'',r.boost?'XP booster added':''].filter(Boolean).join(' · '),{cls:'gold'});SFX.play('coin')}go()});
+  V().querySelectorAll('[data-prev]').forEach(b=>b.onclick=()=>{const all=d.track.flatMap(l=>[l.free,l.premium]),r=all.find(x=>x.item===b.dataset.prev);previewModal(r.itemInfo)});
+  const ca=document.getElementById('claimAll');if(ca)ca.onclick=async()=>{ca.disabled=true;let n=0;for(const l of d.track){if(l.level>p.level)break;for(const tr of['free','premium']){if(tr==='premium'&&!p.premium)continue;if(p.claimed[(tr==='free'?'f':'p')+l.level])continue;const r=await api('/api/seasons/rewards/'+l.level+'/claim',{track:tr});if(r.ok&&!r.dup)n++}}H.toast(n?'Claimed '+n+' reward'+(n>1?'s':''):'Nothing new to claim');if(n)SFX.play('coin');ME=(await api('/api/me')).user||ME;H.setMe(ME);H.paintCoins();go()};
+  const bc=document.getElementById('buyCoins');if(bc)bc.onclick=async()=>{if(!confirm('Unlock the Season '+s.n+' premium pass for '+s.premiumCoins+' coins?'))return;const r=await act('/api/seasons/premium',{key:'pass-'+s.n+'-'+Date.now()});if(r.ok){H.card('👑','Premium unlocked!','Claim your premium rewards.',{cls:'gold'});SFX.play('win');go()}};
+  const bk=document.getElementById('buyCard');if(bk)bk.onclick=async()=>{bk.disabled=true;const r=await act('/api/seasons/checkout',{});if(r.url)location.href=r.url;else bk.disabled=false};
+};
+function previewModal(it){const m=document.createElement('div');m.className='modal-back';m.innerHTML=`<div class="modal" role="dialog" aria-modal="true"><div class="eyebrow">${e(it.slot||'extra')} · <span class="rarTag rar-${e(it.rarity||'common')}">${e(it.rarity||'')}</span></div><h2>${e(it.icon)} ${e(it.name)}</h2><div class="prev" style="display:flex;align-items:center;gap:10px;padding:14px;border-radius:12px;background:#0f0c1d;min-height:60px">${H.preview(it)}</div><p class="muted">${e(it.desc||'')}</p><button class="primary wide">Close</button></div>`;document.body.append(m);m.onclick=ev=>{if(ev.target===m||ev.target.tagName==='BUTTON')m.remove()}}
+
+// ---------------- Ranked ----------------
+let rkSel=null;
+PAGES.ranked=async()=>{
+  const d=await api('/api/ranked/profile');if(d.error)return V().innerHTML=err(d.error);
+  const names=Object.fromEntries((await api('/api/tournaments')).games?.map(g=>[g.id,g])||[]);
+  rkSel=rkSel||(d.queue&&d.queue.game)||d.games.slice().sort((a,b)=>b.games-a.games)[0].game;
+  const gi=g=>names[g]||{name:g,icon:'🎮'};
+  const sel=d.games.find(g=>g.game===rkSel);
+  V().innerHTML=`<h1 class="sec">⚔️ Ranked</h1><p class="lead">One-on-one matches against players of similar skill. Ratings use Glicko-2; the first ${d.placement} games are placements. No bots, no boosts, standard rules. Leaving a started match counts as a loss. Season ${d.season} ends in <span data-until="${d.seasonEnds}">${H.left(d.seasonEnds)}</span>.</p>
+  ${d.active?`<div class="queueBox"><b>⚔️ You have a ranked match waiting.</b><a class="primary" href="/games/${e(d.active.game)}.html?room=${e(d.active.code)}">Go to match</a></div>`:d.queue?`<div class="queueBox"><div class="spin" aria-hidden="true"></div><div style="flex:1"><b>Searching for a ${e(gi(d.queue.game).name)} opponent…</b><br><small>Waiting <span id="qt">0s</span> · ${d.counts[d.queue.game]||1} searching. The skill range widens the longer you wait.</small></div><button class="ghost" id="qCancel">Cancel</button></div>`:''}
+  <div class="grid2" style="margin-top:14px">${d.games.map(g=>`<button class="rkGame${g.game===rkSel?' sel':''}" data-g="${g.game}" aria-pressed="${g.game===rkSel}" style="text-align:left;color:inherit;font:inherit"><div class="top3"><span class="gi">${gi(g.game).icon}</span><div><b>${e(gi(g.game).name)}</b><br><span class="div"><i>${g.division.icon}</i>${e(g.division.label)}</span></div><b style="margin-left:auto;font-size:1.3rem">${g.r}</b></div>${g.division.progress!==undefined?bar(Math.round(g.division.progress*100),100):''}<small class="muted">${g.wins}W · ${g.losses}L${g.draws?' · '+g.draws+'D':''}${d.counts[g.game]?' · '+d.counts[g.game]+' searching':''}</small></button>`).join('')}</div>
+  <div class="row" style="margin:14px 0"><button class="primary" id="qGo"${d.queue||d.active?' disabled':''}>Find a ${e(gi(rkSel).name)} match</button><a class="ghost" href="#leaderboards" onclick="lbState.board='ranked';lbState.game='${rkSel}'">${gi(rkSel).icon} Ranked leaderboard</a></div>
+  <div class="cols"><div class="card2"><h2 style="margin-top:0">Recent ranked matches</h2>${d.history.length?`<div class="scroll"><table class="tbl"><tr><th>Game</th><th>Result</th><th>Rating</th><th>When</th></tr>${d.history.map(m=>{const won=m.winners.length===1&&m.winners.includes(ME.id),dr=m.winners.length!==1,dl=m.deltas[ME.id];return `<tr><td>${gi(m.game).icon} ${e(gi(m.game).name)}</td><td>${won?'<span class="pill ok">Win</span>':dr?'<span class="pill">Draw</span>':'<span class="pill live">Loss</span>'}${m.forfeit?' <small class="muted">forfeit</small>':''}</td><td>${dl>=0?'+':''}${dl}${m.weight===0?' <small class="muted">(repeat)</small>':''}</td><td><small>${H.when(m.at)}</small></td></tr>`}).join('')}</table></div>`:empty('No ranked matches yet. Pick a game and find a match!')}</div>
+    <div class="card2"><h2 style="margin-top:0">Divisions</h2><div class="ladder">${d.divisions.map(x=>`<span>${x.icon} ${e(x.name)} <small class="muted">${x.floor||''}${x.floor?'+':''}</small></span>`).join('')}</div><p class="muted" style="font-size:.85rem">Bronze to Grandmaster have three steps (III, II, I). Champion starts at 2400. Ratings drift back toward the middle while you're away, and each new season pulls everyone halfway back to 1500.</p><p class="muted" style="font-size:.85rem">Fair play: the same two players can only change each other's rating three times a day, results must be confirmed by both browsers, and suspicious patterns are reviewed by admins.</p></div></div>`;
+  V().querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{rkSel=b.dataset.g;PAGES.ranked()});
+  const q=document.getElementById('qGo');if(q)q.onclick=async()=>{q.disabled=true;const r=await act('/api/ranked/queue',{game:rkSel});if(r.code){location.href='/games/'+r.game+'.html?room='+r.code;return}PAGES.ranked()};
+  const c=document.getElementById('qCancel');if(c)c.onclick=async()=>{await api('/api/ranked/queue',{}, 'DELETE');PAGES.ranked()};
+  if(d.queue){const t0=d.queue.since;timer=setInterval(()=>{const el=document.getElementById('qt');if(el)el.textContent=Math.floor((Date.now()-t0)/1000)+'s'},1000)}
+};
+addEventListener('hub:matchmaking:status',()=>{if(route==='ranked')PAGES.ranked()});
+
+// ---------------- Leaderboards ----------------
+const lbState={board:'wins',period:'week',game:'all',scope:'global',q:'',page:0};
+PAGES.leaderboards=async()=>{
+  const s=lbState,games=(await api('/api/tournaments')).games||[];
+  const qs=new URLSearchParams(s).toString(),d=await api('/api/leaderboards?'+qs);if(d.error)return V().innerHTML=err(d.error);
+  const isClan=s.board==='clans',isRk=s.board==='ranked';
+  V().innerHTML=`<h1 class="sec">📊 Leaderboards</h1><p class="lead">Wins count only finished games against other people that every player's game confirmed. Hide yourself from boards in Settings.</p>
+  <div class="tabs2" role="tablist">${[['wins','🏆 Wins'],['ranked','⚔️ Ranked'],['level','⭐ Level'],['clans','🛡️ Clans']].map(([k,l])=>`<button role="tab" aria-selected="${s.board===k}" class="${s.board===k?'on':''}" data-b="${k}">${l}</button>`).join('')}</div>
+  <div class="ctl">${s.board==='wins'?`<select id="lbP" aria-label="Period">${[['week','This week'],['month','This month'],['all','All time']].map(([k,l])=>`<option value="${k}"${s.period===k?' selected':''}>${l}</option>`).join('')}</select>`:isClan?`<select id="lbP" aria-label="Period"><option value="week"${s.period==='week'?' selected':''}>This week</option><option value="all"${s.period!=='week'?' selected':''}>All time</option></select>`:''}
+   ${!isClan&&s.board!=='level'?`<select id="lbG" aria-label="Game"><option value="all">All games</option>${games.filter(g=>!isRk||['eight-ball','darts','chess','checkers','connect4','battleship','yahtzee','dots-boxes','knockout','tanks','mancala'].includes(g.id)).map(g=>`<option value="${g.id}"${s.game===g.id?' selected':''}>${g.icon} ${e(g.name)}</option>`).join('')}</select>`:''}
+   ${!isClan?`<select id="lbS" aria-label="Who"><option value="global">Everyone</option><option value="friends"${s.scope==='friends'?' selected':''}>Friends</option></select>`:''}
+   <input id="lbQ" placeholder="Search names" value="${e(s.q)}" aria-label="Search names"></div>
+  <div class="card2 scroll">${d.rows.length?`<table class="tbl"><tr><th>#</th><th>${isClan?'Clan':'Player'}</th>${isClan?'<th>Level</th><th>Members</th><th>War wins</th><th>'+(s.period==='week'?'Week XP':'Clan XP')+'</th>':`<th>Level</th>${isRk?'<th>Division</th><th>Rating</th><th>Ranked W–L</th>':`<th>${s.board==='level'?'XP':'Wins'}</th><th>W–L</th><th>Win %</th>`}`}</tr>
+    ${d.rows.map(r=>isClan?`<tr><td>${['🥇','🥈','🥉'][r.rank-1]||r.rank}</td><td><span class="who"><span style="font-size:1.4rem">${e(r.emblem)}</span><b>[${e(r.tag)}] ${e(r.name)}</b></span></td><td>${r.level}</td><td>${r.members}</td><td>${r.warWins}</td><td>${r.score}</td></tr>`:`<tr class="${r.id===ME.id?'me':''}"><td>${['🥇','🥈','🥉'][r.rank-1]||r.rank}</td><td><span class="who" data-prof="${e(r.id)}" style="cursor:pointer">${H.avatar(r)}${H.name(r)}</span></td><td>${r.level}</td>${isRk?`<td>${r.division?r.division.icon+' '+e(r.division.label):''}</td><td><b>${r.score}</b></td><td>${r.rankedWins||0}–${r.rankedLosses||0}</td>`:`<td><b>${r.score}</b></td><td>${r.wins}–${r.losses}</td><td>${r.winRate}%</td>`}</tr>`).join('')}</table>`:empty(s.scope==='friends'?'None of your friends are on this board yet.':'Nobody on this board yet. Finish a game to get on it!')}</div>
+  <div class="row" style="justify-content:space-between;margin-top:10px"><small class="muted">${d.total} total${d.me?` · you are #${d.me.rank}`:''}</small><div class="row"><button class="ghost" id="lbPrev"${s.page<=0?' disabled':''}>← Prev</button><span>Page ${s.page+1} of ${d.pages}</span><button class="ghost" id="lbNext"${s.page+1>=d.pages?' disabled':''}>Next →</button></div></div>`;
+  V().querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{s.board=b.dataset.b;s.page=0;if(s.board==='ranked'&&s.game!=='all')s.game='all';PAGES.leaderboards()});
+  const on=(id,k)=>{const el=document.getElementById(id);if(el)el.onchange=()=>{s[k]=el.value;s.page=0;PAGES.leaderboards()}};on('lbP','period');on('lbG','game');on('lbS','scope');
+  const q=document.getElementById('lbQ');let qt;q.oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>{s.q=q.value;s.page=0;PAGES.leaderboards().then(()=>{const n=document.getElementById('lbQ');n.focus();n.setSelectionRange(n.value.length,n.value.length)})},350)};
+  document.getElementById('lbPrev').onclick=()=>{s.page--;PAGES.leaderboards()};document.getElementById('lbNext').onclick=()=>{s.page++;PAGES.leaderboards()};
+  V().querySelectorAll('[data-prof]').forEach(x=>x.onclick=()=>location.href='/?profile='+encodeURIComponent(x.dataset.prof));
+};
+
+// ---------------- Tournaments ----------------
+PAGES.tournaments=async()=>{
+  if(sub)return tournament(sub);
+  const d=await api('/api/tournaments');if(d.error)return V().innerHTML=err(d.error);
+  const st={registration:'Registration open',checkin:'Check-in open',running:'In progress',finished:'Finished',cancelled:'Cancelled'};
+  V().innerHTML=`<h1 class="sec">🏆 Tournaments</h1><p class="lead">Brackets are built by the server and advance only on confirmed results. No-shows (5 minutes) and players who leave forfeit. Prizes are coins, XP, cosmetics and trophies, never money.</p>
+  <div class="cols"><div>${d.list.length?`<div class="grid2">${d.list.map(t=>`<a class="card2" href="#tournaments/${e(t.id)}" style="color:inherit;text-decoration:none;display:flex;flex-direction:column;gap:6px"><div class="row" style="justify-content:space-between"><span style="font-size:1.6rem">${t.icon}</span><span class="pill ${t.status==='running'?'live':t.status==='finished'?'ok':''}">${st[t.status]||t.status}</span></div><b style="font-size:1.1rem">${e(t.name)}</b><small class="muted">${e(t.gameName)} · ${e({single:'Single elimination',double:'Double elimination',roundrobin:'Round robin',swiss:'Swiss'}[t.format])} · ${t.players}/${t.size}</small><small class="muted">${t.official?'⭐ Official · ':'Community · '}${t.status==='finished'?'ended':'starts '+H.when(t.startsAt)}</small>${t.me.registered?'<span class="pill gold">You are in</span>':''}</a>`).join('')}</div>`:empty('No tournaments right now. Host one!')}</div>
+  <div class="card2"><h2 style="margin-top:0">Host a tournament</h2><form class="form2" id="tForm"><label>Name<input name="name" maxlength="40" required placeholder="Friday Night Cup"></label>
+   <label>Game<select name="game">${d.games.map(g=>`<option value="${g.id}">${g.icon} ${e(g.name)}</option>`).join('')}</select></label>
+   <label>Format<select name="format"><option value="single">Single elimination</option><option value="double">Double elimination</option><option value="roundrobin">Round robin (up to 8)</option><option value="swiss">Swiss</option></select></label>
+   <label>Players<select name="size">${d.sizes.map(n=>`<option${n===8?' selected':''}>${n}</option>`).join('')}</select></label>
+   <label>Starts<input type="datetime-local" name="when" required></label>
+   <label>Check-in opens (minutes before)<input type="number" name="checkin" min="0" max="60" value="10"></label>
+   ${ME.admin?'<label class="row"><input type="checkbox" name="official"> ⭐ Official (coins and cosmetic prizes)</label>':''}
+   <button class="primary">Create</button><small class="muted">Community tournaments award XP and trophies. Official ones (run by admins) also award coins and cosmetics.</small></form></div></div>`;
+  const f=document.getElementById('tForm'),dt=new Date(Date.now()+30*60e3);dt.setSeconds(0,0);f.when.value=new Date(dt-dt.getTimezoneOffset()*60e3).toISOString().slice(0,16);
+  f.onsubmit=async ev=>{ev.preventDefault();const r=await act('/api/tournaments',{name:f.name.value,game:f.game.value,format:f.format.value,size:+f.size.value,startsAt:new Date(f.when.value).getTime(),checkinMinutes:+f.checkin.value,official:f.official&&f.official.checked});if(r.ok){location.hash='#tournaments/'+r.t.id}};
+};
+async function tournament(id){
+  const t=await api('/api/tournaments/'+encodeURIComponent(id));if(t.error)return V().innerHTML=err(t.error);
+  const nm=x=>x==='BYE'?'<span class="muted">bye</span>':x?`${H.avatar(x)}${H.name(x)}`:'<span class="muted">TBD</span>';
+  const label={W:'Winners',L:'Losers',GF:'Grand final',RR:'Round',S:'Swiss round'};
+  const cols=t.rounds?t.rounds.map(r=>r.length?`<div class="bcol"><h4>${label[r[0].bracket]||''} ${r[0].bracket==='GF'?'':r[0].round}</h4>${r.map(m=>`<div class="bm${m.live?' live':''}"><div class="${m.winner&&m.winner===(m.a&&m.a.id)?'w':m.winner?'l':''}">${nm(m.a)}</div><div class="${m.winner&&m.winner===(m.b&&m.b.id)?'w':m.winner?'l':''}">${nm(m.b)}</div><small class="muted">${m.status==='done'?(m.draw?'draw':m.forfeit?'forfeit':'done'):m.live?'<span class="pill live">LIVE</span>':m.status}${m.watchers?' · 👀 '+m.watchers:''}</small>${m.room?` <a href="/games/${e(t.game)}.html?room=${e(m.room)}${(m.a&&m.a.id===ME.id)||(m.b&&m.b.id===ME.id)?'':'&watch=1'}">${(m.a&&m.a.id===ME.id)||(m.b&&m.b.id===ME.id)?'▶ Play':'👀 Watch'}</a>`:''}</div>`).join('')}</div>`:'').join(''):'';
+  const ph=t.status;
+  V().innerHTML=`<a class="ghost" href="#tournaments">← All tournaments</a><h1 class="sec">${t.icon} ${e(t.name)}</h1><p class="lead">${e(t.gameName)} · ${e({single:'Single elimination',double:'Double elimination',roundrobin:'Round robin',swiss:'Swiss'}[t.format])} · ${t.players}/${t.size} players · ${t.official?'⭐ Official':'Community'} · hosted by ${H.name(t.createdBy)}</p>
+  <div class="cols"><div class="card2">${ph==='registration'||ph==='checkin'?`<p>Starts ${H.when(t.startsAt)} (in <span data-until="${t.startsAt}">${H.left(t.startsAt)}</span>). ${t.checkinMinutes?`Check in during the last ${t.checkinMinutes} minutes or you'll be left out.`:'No check-in needed.'}</p>
+    <div class="row">${t.me.registered?`<button class="ghost" id="tLeave">Leave</button>${ph==='checkin'&&!t.me.checked?'<button class="primary" id="tCheck">Check in</button>':t.me.checked?'<span class="pill ok">Checked in ✓</span>':''}`:`<button class="primary" id="tJoin"${t.players>=t.size?' disabled':''}>Register</button>`}${t.canStart?'<button class="secondary" id="tStart">Start now</button>':''}</div>
+    <h3>Players</h3><div class="grid2">${(t.entrants||[]).map(p=>`<div class="mem">${H.avatar(p)}<span class="grow">${H.name(p)}</span>${p.checked?'✓':''}</div>`).join('')||empty('Nobody yet.')}</div>`:''}
+    ${cols?`<h3 style="margin-top:0">Bracket</h3><div class="bracket">${cols}</div>`:''}
+    ${t.results&&t.results.length?`<h3>Final standings</h3>${t.results.map(r=>`<div class="mem"><b style="width:30px">${['🥇','🥈','🥉'][r.place-1]||'#'+r.place}</b>${H.avatar(r)}<span class="grow">${H.name(r)}</span>${r.points!==undefined?r.points+' pts':''}</div>`).join('')}`:''}</div>
+  <div class="card2"><h3 style="margin-top:0">Prizes</h3>${t.rewards.map(r=>`<div class="set"><span>${r.place<4?['🥇 1st','🥈 2nd','🥉 3rd'][r.place-1]:'Everyone else'}</span><b>${[r.coins?r.coins+' 🪙':'',r.xp?r.xp+' XP':'',r.item?'🏆 Champion title':''].filter(Boolean).join(' · ')}</b></div>`).join('')}<h3>Activity</h3><div class="feed">${(t.log||[]).slice().reverse().map(l=>`<div><small>${H.when(l.at)}</small>${e(l.text)}</div>`).join('')||'<small class="muted">Nothing yet.</small>'}</div></div></div>`;
+  const b=(i,fn)=>{const el=document.getElementById(i);if(el)el.onclick=fn};
+  b('tJoin',async()=>{await act('/api/tournaments/'+id+'/register',{on:true},'You are registered!');tournament(id)});
+  b('tLeave',async()=>{await act('/api/tournaments/'+id+'/register',{on:false});tournament(id)});
+  b('tCheck',async()=>{await act('/api/tournaments/'+id+'/checkin',{},'Checked in!');tournament(id)});
+  b('tStart',async()=>{if(confirm('Start now with the players who are checked in?')){await act('/api/tournaments/'+id+'/start',{});tournament(id)}});
+  if(ph==='running'||ph==='checkin'||ph==='registration')timer=setInterval(()=>{if(!document.hidden&&route==='tournaments')tournament(id)},10000);
+}
+
+// ---------------- Party ----------------
+PAGES.party=async()=>{
+  const q=new URLSearchParams(location.search).get('party');if(q){history.replaceState(null,'',location.pathname+'#party');const r=await act('/api/parties/join',{code:q},'Joined the party!');if(r.error&&!r.party){}}
+  const [d,fr,games]=await Promise.all([api('/api/parties/mine'),api('/api/friends'),api('/api/tournaments')]);if(d.error)return V().innerHTML=err(d.error);
+  const p=d.party,glist=(games.games||[]).concat([{id:'blackjack',name:'Blackjack',icon:'🃏'},{id:'three-card',name:'Three Card Poker',icon:'♠️'},{id:'draw-guess',name:'Draw & Guess',icon:'✏️'},{id:'trivia',name:'Trivia',icon:'🧠'},{id:'codewords',name:'Code Words',icon:'🕵️'},{id:'twenty-questions',name:'20 Questions',icon:'❓'}]).filter((g,i,a)=>a.findIndex(x=>x.id===g.id)===i);
+  if(!p){V().innerHTML=`<h1 class="sec">🎉 Party</h1><p class="lead">Group up with friends (up to 8), pick a game together and jump in as one. Your party stays together between games.</p>
+    ${d.invites.length?`<div class="card2"><h2 style="margin-top:0">Invites</h2>${d.invites.map(i=>`<div class="mem">${H.avatar(i.from)}<span class="grow">${H.name(i.from)} invited you · ${i.size} in party</span><button class="primary" data-join="${e(i.code)}">Join</button></div>`).join('')}</div>`:''}
+    <div class="card2" style="margin-top:12px;text-align:center"><button class="primary" id="pNew" style="font-size:1.1rem">🎉 Start a party</button><div class="or" style="margin:12px 0">or join with a code</div><div class="row" style="justify-content:center"><input id="pCode" maxlength="6" placeholder="PARTY CODE" aria-label="Party code" style="padding:10px;border-radius:10px;border:1px solid #4a4166;background:#120f20;color:var(--text);text-transform:uppercase"><button class="secondary" id="pJoin">Join</button></div></div>`;
+    document.getElementById('pNew').onclick=async()=>{await act('/api/parties',{});PAGES.party()};
+    document.getElementById('pJoin').onclick=async()=>{const r=await act('/api/parties/join',{code:document.getElementById('pCode').value.trim()});if(r.ok)PAGES.party()};
+    V().querySelectorAll('[data-join]').forEach(b=>b.onclick=async()=>{const r=await act('/api/parties/join',{code:b.dataset.join});if(r.ok)PAGES.party()});return}
+  const lead=p.leader===ME.id,meM=p.members.find(m=>m.id===ME.id),g=glist.find(x=>x.id===p.game);
+  const inv=(fr.friends||[]).filter(f=>!p.members.some(m=>m.id===f.id));
+  V().innerHTML=`<h1 class="sec">🎉 Your party <small class="muted">${p.members.length}/${p.max}</small></h1>
+  <div class="cols"><div class="card2"><div class="form2">${p.members.map(m=>`<div class="mem">${H.avatar(m)}<span class="grow">${H.name(m)}${m.leader?' 👑':''}<br><small class="muted">${m.online?'online':'offline'}</small></span>${m.ready?'<span class="pill ok">Ready</span>':'<span class="pill">Not ready</span>'}${lead&&!m.leader?`<button class="ghost" data-kick="${e(m.id)}" aria-label="Remove ${e(m.name)}">✕</button>`:''}</div>`).join('')}</div>
+    <h3>Game</h3>${lead?`<select id="pGame" style="padding:10px;border-radius:10px;border:1px solid #4a4166;background:#120f20;color:var(--text);width:100%"><option value="">Pick a game…</option>${glist.map(x=>`<option value="${x.id}"${p.game===x.id?' selected':''}>${x.icon} ${e(x.name)}</option>`).join('')}</select>`:`<p>${g?g.icon+' <b>'+e(g.name)+'</b>':'The leader is picking a game…'}</p>`}
+    <div class="row" style="margin-top:12px">${lead?`<button class="primary" id="pLaunch"${p.allReady&&p.game?'':' disabled'}>🚀 Start private game</button><button class="secondary" id="pQuick"${p.allReady&&p.game?'':' disabled'}>⚡ Join a public game together</button>`:`<button class="${meM.ready?'ghost':'primary'}" id="pReady">${meM.ready?'Not ready':'✓ Ready'}</button>`}<button class="ghost" id="pLeave">Leave party</button></div>
+    ${lead&&!p.allReady?'<small class="muted">Waiting for everyone to press Ready.</small>':''}</div>
+  <div class="card2"><h3 style="margin-top:0">Invite</h3><div class="row"><input readonly value="${e(p.link)}" id="pLink" style="flex:1;padding:9px;border-radius:10px;border:1px solid #4a4166;background:#120f20;color:var(--text)" aria-label="Party link"><button class="secondary" id="pCopy">Copy link</button></div><small class="muted">Code <b>${e(p.code)}</b> · ${p.open?'anyone with the link can join':'only invited players can join'}</small>
+   ${lead?`<label class="row" style="margin-top:8px"><input type="checkbox" class="sw" id="pOpen"${p.open?' checked':''}> Anyone with the link can join</label>`:''}
+   <div class="form2" style="margin-top:10px">${inv.length?inv.slice(0,8).map(f=>`<div class="mem">${H.avatar(f)}<span class="grow">${H.name(f)}<br><small class="muted">${f.online?'online':'offline'}</small></span><button class="secondary" data-inv="${e(f.id)}">Invite</button></div>`).join(''):'<small class="muted">Add friends on the home page to invite them here.</small>'}</div>
+   <h3>Party chat</h3><div class="chatLog" id="pChat" aria-live="polite">${p.chat.map(m=>`<div><b>${e(m.name)}:</b> ${e(m.text)}</div>`).join('')||'<small class="muted">Say hi!</small>'}</div><form class="row" id="pSay" style="margin-top:8px"><input maxlength="200" placeholder="Message" aria-label="Party message" style="flex:1;padding:9px;border-radius:10px;border:1px solid #4a4166;background:#120f20;color:var(--text)"><button class="primary">Send</button></form></div></div>`;
+  const c=document.getElementById('pChat');c.scrollTop=c.scrollHeight;
+  const b=(i,fn)=>{const el=document.getElementById(i);if(el)el.onclick=fn};
+  b('pReady',()=>act('/api/parties/ready',{ready:!meM.ready}).then(PAGES.party));b('pLeave',()=>act('/api/parties/leave',{}).then(PAGES.party));
+  b('pLaunch',()=>act('/api/parties/launch',{mode:'private'}));b('pQuick',()=>act('/api/parties/launch',{mode:'quick'}));
+  b('pCopy',()=>navigator.clipboard?.writeText(p.link).then(()=>H.toast('Party link copied')));
+  const sg=document.getElementById('pGame');if(sg)sg.onchange=()=>act('/api/parties/game',{game:sg.value}).then(PAGES.party);
+  const op=document.getElementById('pOpen');if(op)op.onchange=()=>act('/api/parties/open',{open:op.checked});
+  V().querySelectorAll('[data-inv]').forEach(x=>x.onclick=async()=>{x.disabled=true;const r=await act('/api/parties/invite',{to:x.dataset.inv},'Invite sent');if(r.error)x.disabled=false;else x.textContent='Invited ✓'});
+  V().querySelectorAll('[data-kick]').forEach(x=>x.onclick=()=>act('/api/parties/kick',{id:x.dataset.kick}).then(PAGES.party));
+  document.getElementById('pSay').onsubmit=async ev=>{ev.preventDefault();const i=ev.target.querySelector('input');if(!i.value.trim())return;await act('/api/parties/chat',{text:i.value});i.value=''};
+};
+addEventListener('hub:party:update',()=>{if(route==='party'&&!document.activeElement.closest('#pSay'))PAGES.party()});
+addEventListener('hub:party:chat',ev=>{const c=document.getElementById('pChat');if(c){c.insertAdjacentHTML('beforeend',`<div><b>${e(ev.detail.m.name)}:</b> ${e(ev.detail.m.text)}</div>`);c.scrollTop=c.scrollHeight}});
+
+// ---------------- Clans ----------------
+let clanEmb='🛡️';
+PAGES.clans=async()=>{
+  const [d,war]=await Promise.all([api('/api/clans'+(sub?'?q='+encodeURIComponent(sub):'')),api('/api/clans/war')]);if(d.error)return V().innerHTML=err(d.error);
+  const c=d.mine;
+  if(!c){V().innerHTML=`<h1 class="sec">🛡️ Clans</h1><p class="lead">Team up with up to 30 players. Members' wins against people earn clan XP; clans level up, unlock achievements, climb the clan board and fight weekly clan wars.</p>
+    ${d.invites.length?`<div class="card2" style="margin-bottom:12px"><h2 style="margin-top:0">Invites</h2>${d.invites.map(x=>`<div class="mem"><span style="font-size:1.6rem">${e(x.emblem)}</span><span class="grow"><b>[${e(x.tag)}] ${e(x.name)}</b><br><small class="muted">from ${e(x.by.name)} · level ${x.level} · ${x.members}/${x.max}</small></span><button class="primary" data-join="${e(x.id)}">Join</button><button class="ghost" data-dec="${e(x.id)}">Decline</button></div>`).join('')}</div>`:''}
+    <div class="cols"><div class="card2"><div class="ctl"><input id="cq" placeholder="Search clans" value="${e(sub)}" aria-label="Search clans"><button class="secondary" id="cqGo">Search</button></div>
+      ${d.list.length?`<div class="form2">${d.list.map(x=>`<div class="mem"><span style="font-size:1.6rem">${e(x.emblem)}</span><span class="grow"><b>[${e(x.tag)}] ${e(x.name)}</b><br><small class="muted">Level ${x.level} · ${x.members}/${x.max} members · ${x.open?'open':'request to join'}${x.desc?' · '+e(x.desc):''}</small></span><button class="${x.open?'primary':'secondary'}" data-join="${e(x.id)}"${x.members>=x.max?' disabled':''}>${x.open?'Join':'Request'}</button></div>`).join('')}</div>`:empty('No clans found. Be the first!')}</div>
+    <div class="card2"><h2 style="margin-top:0">Found a clan</h2><form class="form2" id="cForm"><label>Name<input name="name" maxlength="24" required></label><label>Tag (2–5 letters)<input name="tag" maxlength="5" required style="text-transform:uppercase"></label><label>Description<input name="desc" maxlength="200"></label>
+      <div><b style="font-size:.86rem">Emblem</b><div class="emb" id="emb">${d.emblems.map(x=>`<button type="button" class="${x===clanEmb?'on':''}" data-emb="${x}" aria-label="Emblem ${x}">${x}</button>`).join('')}</div></div>
+      <label>Color<input type="color" name="color" value="#7c5cff"></label><label class="row"><input type="checkbox" name="open" checked> Anyone can join</label><button class="primary">Create clan</button></form></div></div>`;
+    document.getElementById('cqGo').onclick=()=>{location.hash='#clans/'+encodeURIComponent(document.getElementById('cq').value.trim())};
+    V().querySelectorAll('[data-emb]').forEach(b=>b.onclick=()=>{clanEmb=b.dataset.emb;V().querySelectorAll('[data-emb]').forEach(x=>x.classList.toggle('on',x===b))});
+    V().querySelectorAll('[data-join]').forEach(b=>b.onclick=async()=>{const r=await act('/api/clans/'+b.dataset.join+'/join',{});if(r.requested)H.toast('Request sent');if(r.ok)PAGES.clans()});
+    V().querySelectorAll('[data-dec]').forEach(b=>b.onclick=async()=>{await act('/api/clans/decline',{id:b.dataset.dec});PAGES.clans()});
+    const f=document.getElementById('cForm');f.onsubmit=async ev=>{ev.preventDefault();const r=await act('/api/clans',{name:f.name.value,tag:f.tag.value,desc:f.desc.value,emblem:clanEmb,color:f.color.value,open:f.open.checked});if(r.ok){H.card('🛡️','Clan founded!',f.name.value,{cls:'gold'});PAGES.clans()}};return}
+  const off=c.role!=='member',lead=c.role==='leader',fr=await api('/api/friends');
+  V().innerHTML=`<div class="clanHead" style="background:linear-gradient(120deg,${e(c.color)},#1c1830)"><span class="em">${e(c.emblem)}</span><div style="flex:1;min-width:200px"><div class="eyebrow" style="color:#fff">[${e(c.tag)}] · level ${c.level}</div><h1 style="margin:0">${e(c.name)}</h1>${bar(c.levelXp,c.levelNext)}<small>${c.levelXp} / ${c.levelNext} XP · ${c.weekXp} this week · ${c.warWins} war wins</small></div><span class="pill">${e(c.role)}</span></div>
+  ${c.desc?`<p class="lead">${e(c.desc)}</p>`:''}
+  <div class="cols"><div class="card2"><h2 style="margin-top:0">Members <small class="muted">${c.members}/${c.max}</small></h2><div class="form2">${c.roster.map(m=>`<div class="mem">${H.avatar(m)}<span class="grow">${H.name(m)}<br><small class="muted">${e(m.role)} · ${m.xp} clan XP</small></span>${lead&&m.id!==ME.id?`<select data-role="${e(m.id)}" aria-label="Role for ${e(m.name)}" style="padding:6px;border-radius:8px;background:#120f20;color:var(--text);border:1px solid #4a4166"><option value="member"${m.role==='member'?' selected':''}>Member</option><option value="officer"${m.role==='officer'?' selected':''}>Officer</option><option value="leader">Make leader</option></select>`:''}${off&&m.id!==ME.id&&(lead||m.role==='member')?`<button class="ghost" data-kick="${e(m.id)}" aria-label="Remove ${e(m.name)}">✕</button>`:''}</div>`).join('')}</div>
+    ${off&&c.requests.length?`<h3>Join requests</h3>${c.requests.map(r=>`<div class="mem">${H.avatar(r)}<span class="grow">${H.name(r)}</span><button class="primary" data-acc="${e(r.id)}">Accept</button><button class="ghost" data-rej="${e(r.id)}">Decline</button></div>`).join('')}`:''}
+    ${off?`<h3>Invite friends</h3>${(fr.friends||[]).filter(f=>!f.clan).slice(0,10).map(f=>`<div class="mem">${H.avatar(f)}<span class="grow">${H.name(f)}</span><button class="secondary" data-inv="${e(f.id)}">Invite</button></div>`).join('')||'<small class="muted">All your friends are already in clans.</small>'}`:''}
+    <div class="row" style="margin-top:14px"><button class="ghost" id="cLeave">Leave clan</button>${lead?'<button class="danger" id="cDisband">Disband</button>':''}</div></div>
+  <div class="form2"><div class="card2"><h3 style="margin-top:0">⚔️ Clan war</h3>${war.war?`<div class="row" style="justify-content:space-between;font-size:1.2rem"><b>${e(war.war.us.emblem)} ${war.war.ours}</b><span class="muted">vs</span><b>${war.war.theirs} ${war.war.them?e(war.war.them.emblem)+' ['+e(war.war.them.tag)+']':''}</b></div><small class="muted">Verified wins against people this week (10 per member per day). Ends in <span data-until="${war.ends}">${H.left(war.ends)}</span>.</small>`:`<p class="muted">${c.warOptIn?'Your clan will be matched with another clan when the next week starts (needs 2+ members).':'Your clan is not taking part in wars.'}</p>`}${war.last&&war.last.result?`<small class="muted">Last week: ${war.last.result.winner===c.id?'won':'lost'} ${Math.max(war.last.result.sa,war.last.result.sb)}–${Math.min(war.last.result.sa,war.last.result.sb)}</small>`:''}
+    ${off?`<label class="row" style="margin-top:8px"><input type="checkbox" class="sw" id="cWar"${c.warOptIn?' checked':''}> Take part in clan wars</label>`:''}</div>
+   <div class="card2"><h3 style="margin-top:0">Achievements</h3><div class="row">${[['lvl2','Level 2'],['lvl5','Level 5'],['lvl10','Level 10'],['m10','10 members'],['war1','War winners']].map(([k,l])=>`<span class="pill ${c.ach.includes(k)?'gold':''}">${c.ach.includes(k)?'🏅':'🔒'} ${l}</span>`).join('')}</div></div>
+   <div class="card2"><h3 style="margin-top:0">Activity</h3><div class="feed">${c.activity.map(a=>`<div><small>${H.when(a.at)}</small>${e(a.text)}</div>`).join('')}</div></div>
+   ${off?`<div class="card2"><h3 style="margin-top:0">Clan settings</h3><form class="form2" id="cEdit"><label>Description<input name="desc" maxlength="200" value="${e(c.desc)}"></label><label class="row"><input type="checkbox" name="open"${c.open?' checked':''}> Anyone can join</label><button class="secondary">Save</button></form></div>`:''}</div></div>`;
+  const on=(sel,fn)=>V().querySelectorAll(sel).forEach(fn);
+  on('[data-role]',s=>s.onchange=async()=>{if(s.value==='leader'&&!confirm('Make them the clan leader? You will become an officer.')){PAGES.clans();return}await act('/api/clans/role',{id:s.dataset.role,role:s.value});PAGES.clans()});
+  on('[data-kick]',b=>b.onclick=async()=>{if(confirm('Remove this member?')){await act('/api/clans/kick',{id:b.dataset.kick});PAGES.clans()}});
+  on('[data-acc]',b=>b.onclick=async()=>{await act('/api/clans/requests',{id:b.dataset.acc,accept:true});PAGES.clans()});
+  on('[data-rej]',b=>b.onclick=async()=>{await act('/api/clans/requests',{id:b.dataset.rej,accept:false});PAGES.clans()});
+  on('[data-inv]',b=>b.onclick=async()=>{const r=await act('/api/clans/invite',{to:b.dataset.inv},'Invite sent');if(r.ok){b.disabled=true;b.textContent='Invited ✓'}});
+  document.getElementById('cLeave').onclick=async()=>{if(confirm('Leave '+c.name+'?')){await act('/api/clans/leave',{});PAGES.clans()}};
+  const dis=document.getElementById('cDisband');if(dis)dis.onclick=async()=>{if(confirm('Disband '+c.name+' for everyone? This cannot be undone.')){await act('/api/clans/disband',{});PAGES.clans()}};
+  const w=document.getElementById('cWar');if(w)w.onchange=()=>act('/api/clans/edit',{warOptIn:w.checked});
+  const ce=document.getElementById('cEdit');if(ce)ce.onsubmit=async ev=>{ev.preventDefault();await act('/api/clans/edit',{desc:ce.desc.value,open:ce.open.checked},'Saved');PAGES.clans()};
+};
+
+// ---------------- Achievements + mastery ----------------
+let achGroup='all';
+PAGES.achievements=async()=>{
+  const [a,m]=await Promise.all([api('/api/achievements'),api('/api/mastery')]);if(a.error)return V().innerHTML=err(a.error);
+  const groups=[...new Set(a.list.map(x=>x.group))],show=a.list.filter(x=>achGroup==='all'||x.group===achGroup||(achGroup==='games'&&!['Global','Challenges','Social','Ranked','Tournaments','Collection'].includes(x.group))).sort((x,y)=>!!y.at-!!x.at||(y.progress/y.target)-(x.progress/x.target));
+  V().innerHTML=`<h1 class="sec">🏅 Achievements & mastery</h1><p class="lead">${a.unlocked} of ${a.total} unlocked. Rarity shows the share of active players who have each one.</p>
+  <div class="tabs2">${[['all','All'],['Global','Global'],['Challenges','Challenges'],['Social','Social'],['Ranked','Ranked'],['Tournaments','Tournaments'],['Collection','Collection'],['games','Per game'],['mastery','⭐ Mastery']].map(([k,l])=>`<button class="${achGroup===k?'on':''}" data-ag="${k}">${l}</button>`).join('')}</div>
+  ${achGroup==='mastery'?`<div class="grid2">${m.games.map(g=>`<div class="mst"><div class="hd"><span style="font-size:1.5rem">${g.icon}</span><b>${e(g.name)}</b><span class="lv2">Lv ${g.level}</span></div>${bar(g.current,g.next||1)}<small class="muted">${g.next?g.current+' / '+g.next+' XP':'Max level'} · ${g.played} played · ${g.won} won${g.streak>1?' · 🔥 '+g.streak+' in a row':''}</small><div class="tiers">${g.tiers.map(t=>`<span class="${t.got?'got':''}" title="${t.title?e(t.title)+' title · ':''}${t.coins} coins">Lv ${t.level}${t.title?' · '+e(t.title):''}</span>`).join('')}</div></div>`).join('')}</div>`
+  :`<div class="grid2">${show.map(x=>`<div class="ach ${x.at?'on':'off'}"><i>${x.icon}</i><div class="tx"><b>${e(x.name)}</b><small>${e(x.desc)}${x.coins?' · '+x.coins+' 🪙':''}</small>${x.at?`<small style="display:block">Unlocked ${H.when(x.at)}</small>`:bar(x.progress,x.target)}</div><small title="Share of players">${x.rarity!=null?x.rarity+'%':''}</small></div>`).join('')}</div>`}`;
+  V().querySelectorAll('[data-ag]').forEach(b=>b.onclick=()=>{achGroup=b.dataset.ag;PAGES.achievements()});
+};
+
+// ---------------- Settings ----------------
+PAGES.settings=async()=>{
+  const d=await api('/api/safety');if(d.error)return V().innerHTML=err(d.error);
+  const p=d.privacy,np=H.prefs();
+  const sel=(k,opts)=>`<select data-pv="${k}">${opts.map(([v,l])=>`<option value="${v}"${p[k]===v?' selected':''}>${l}</option>`).join('')}</select>`;
+  const sw=(k,on,attr)=>`<input type="checkbox" class="sw" ${attr}="${k}"${on?' checked':''} aria-label="${k}">`;
+  V().innerHTML=`<h1 class="sec">⚙️ Settings</h1>
+  <div class="cols"><div class="card2"><h2 style="margin-top:0">Privacy & safety</h2>
+    <div class="set"><div><b>Game invites</b><small>Who can invite you into game rooms</small></div>${sel('invites',[['everyone','Everyone'],['friends','Friends'],['nobody','Nobody']])}</div>
+    <div class="set"><div><b>Party invites</b><small>Who can invite you to a party</small></div>${sel('party',[['everyone','Everyone'],['friends','Friends'],['nobody','Nobody']])}</div>
+    <div class="set"><div><b>Profile</b><small>Who can see your stats and achievements</small></div>${sel('profile',[['public','Everyone'],['friends','Friends only']])}</div>
+    <div class="set"><div><b>Show me on leaderboards</b><small>Turn off to hide your name from every board</small></div>${sw('leaderboard',p.leaderboard,'data-pb')}</div>
+    <div class="set"><div><b>Accept gifts</b><small>Friends can send you cosmetics</small></div>${sw('gifts',p.gifts,'data-pb')}</div>
+    <div class="set"><div><b>Allow spectators</b><small>Non-friends can watch your ranked and tournament matches</small></div>${sw('spectate',p.spectate,'data-pb')}</div>
+    <h3>Blocked players</h3>${d.blocked.length?d.blocked.map(u=>`<div class="mem">${H.avatar(u)}<span class="grow">${H.name(u)}</span><button class="ghost" data-unblock="${e(u.id)}">Unblock</button></div>`).join(''):'<small class="muted">Nobody. Block someone from the ⋯ menu next to their name in a game.</small>'}
+    <h3>Muted players</h3>${d.muted.length?d.muted.map(u=>`<div class="mem">${H.avatar(u)}<span class="grow">${H.name(u)}</span><button class="ghost" data-unmute="${e(u.id)}">Unmute</button></div>`).join(''):'<small class="muted">Nobody.</small>'}
+    ${d.sanction&&(d.sanction.chatUntil>Date.now()||d.sanction.banUntil>Date.now())?`<div class="errBox" style="margin-top:12px">Your chat is restricted until ${H.when(Math.max(d.sanction.chatUntil||0,d.sanction.banUntil||0))}. ${e(d.sanction.reason||'')}</div>`:''}</div>
+  <div class="form2"><div class="card2"><h2 style="margin-top:0">Notifications</h2>
+    <div class="set"><div><b>Reward popups</b><small>Coins, challenges, achievements, season levels</small></div>${sw('rewards',np.rewards,'data-np')}</div>
+    <div class="set"><div><b>Social popups</b><small>Clan news, party chat, gifts</small></div>${sw('social',np.social,'data-np')}</div>
+    <small class="muted">Match found, party invites and tournament calls always show.</small></div>
+   <div class="card2"><h2 style="margin-top:0">Your data</h2><p class="muted" style="margin-top:0">Download everything the arcade stores about you, or delete your account.</p><a class="secondary wide" href="/api/account/export" download>⬇️ Download my data</a>
+    <details style="margin-top:12px"><summary>Delete my account</summary><p class="muted">This removes your profile, stats, coins, cosmetics, progress and friends. It can't be undone. Payment records are kept for accounting.</p><input id="delTxt" placeholder="Type DELETE" style="padding:9px;border-radius:10px;border:1px solid #4a4166;background:#120f20;color:var(--text)"><button class="danger" id="delGo" style="margin-left:6px">Delete account</button></details></div></div></div>`;
+  V().querySelectorAll('[data-pv]').forEach(s=>s.onchange=()=>act('/api/settings/privacy',{[s.dataset.pv]:s.value},'Saved'));
+  V().querySelectorAll('[data-pb]').forEach(s=>s.onchange=()=>act('/api/settings/privacy',{[s.dataset.pb]:s.checked},'Saved'));
+  V().querySelectorAll('[data-np]').forEach(s=>s.onchange=()=>{const n=H.prefs();n[s.dataset.np]=s.checked;H.setPrefs(n);H.toast('Saved')});
+  V().querySelectorAll('[data-unblock]').forEach(b=>b.onclick=async()=>{await act('/api/safety/block',{id:b.dataset.unblock,on:false});PAGES.settings()});
+  V().querySelectorAll('[data-unmute]').forEach(b=>b.onclick=async()=>{await act('/api/safety/mute',{id:b.dataset.unmute,on:false});PAGES.settings()});
+  document.getElementById('delGo').onclick=async()=>{if(!confirm('Really delete your account forever?'))return;const r=await act('/api/account/delete',{confirm:document.getElementById('delTxt').value});if(r.ok){location.href='/auth/logout'}};
+};
+
+(async()=>{const r=await H.load();if(r.login){location.href='/?next='+encodeURIComponent('/hub.html'+location.search+location.hash);return}ME=r.user;
+  const q=new URLSearchParams(location.search);if(q.get('paid')==='pass')setTimeout(()=>H.card('👑','Thanks!','Your premium pass unlocks as soon as the payment is confirmed.',{cls:'gold'}),300);if(q.has('cancelled'))setTimeout(()=>H.toast('Payment cancelled. No charge was made.'),300);
+  header();H.connect();go()})();
+</script></body></html>

@@ -5,3 +5,14 @@ node_modules/
 .rooms.json
 .rooms.json.tmp
 .stats.json
+.wallet.json
+.progress.json
+.ranked.json
+.community.json
+.moderation.json
+.tournaments.json
+.admin.json
+.analytics.json
+.ledger.jsonl
+*.json.tmp
+backups/

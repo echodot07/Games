@@ -8,7 +8,9 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "test": "node --test",
-    "check": "node --check server.js && node --check lib/career.js && node --check lib/preferences.js && node --check public/library.js && node --check public/games/common.js && node --check public/games/net.js && node --check public/games/game-registry.js && node --check public/games/mancala-rules.js"
+    "check": "node scripts/check.js",
+    "test:unit": "node --test test/career.test.js test/mancala-rules.test.js test/preferences.test.js test/wallet.test.js test/progression.test.js test/rating.test.js test/economy.test.js test/community.test.js",
+    "test:integration": "node --test test/integration.test.js"
   },
   "engines": {
     "node": ">=18"

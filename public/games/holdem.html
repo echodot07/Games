@@ -119,7 +119,7 @@ const TURN=()=>G.turnSec*1000;
 function log(s){G.log.unshift(s);G.log=G.log.slice(0,30)}
 function start(players,o){
   const stack=+o.stack||2000,bb=+o.blinds||20;shownOver=false;closeModal();clearTimeout(stepT);clearTimeout(botT);
-  G={players:players.map(p=>({name:p.name,uid:p.uid,bot:p.bot,color:p.color,avatar:p.avatar||'',stack,out:false,hole:[],folded:true,allin:false,bet:0,total:0,acted:false,show:false,last:'',won:0})),
+  G={players:players.map(p=>({name:p.name,uid:p.uid,bot:p.bot,color:p.color,avatar:p.avatar||'',stack:stack+((o.boosts&&o.boosts[p.uid]||[]).includes('b_chips')?500:0),out:false,hole:[],folded:true,allin:false,bet:0,total:0,acted:false,show:false,last:'',won:0})),
     sb:bb/2,bb,startStack:stack,turnSec:+o.timer||30,button:-1,deck:[],board:[],street:'',turn:-1,curBet:0,minRaise:bb,phase:'play',hand:0,turnKey:0,winners:[],banner:'',log:[],msg:''};
   newHand();
 }

@@ -117,7 +117,7 @@ function cmp(a,b){for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)!==
 const maxAnte=p=>Math.floor((p.chips-p.pp)/2);
 // mode 'house' plays against the dealer; 'pvp' (players only) has no dealer: best hand takes the pot.
 function start(players,o){o=o||{};const pvp=o.mode==='pvp',ante=[10,25,50,100,250].includes(+o.ante)?+o.ante:25;
-  S={mode:pvp?'pvp':'house',tableAnte:ante,pot:0,players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,avatar:p.avatar||'',chips:1000,ante:pvp?ante:25,pp:0,cards:[],state:'',status:'',res:'',net:0})),dealer:[],deck:[],phase:'bet',turn:-1,round:0,
+  S={mode:pvp?'pvp':'house',tableAnte:ante,pot:0,players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,avatar:p.avatar||'',chips:1000+((o.boosts&&o.boosts[p.uid]||[]).includes('b_chips')?500:0),ante:pvp?ante:25,pp:0,cards:[],state:'',status:'',res:'',net:0})),dealer:[],deck:[],phase:'bet',turn:-1,round:0,
     msg:pvp?'Players only: everyone antes $'+ante+'. Press Deal to start.':'Place your bets, then Deal.'};render()}
 const isPvp=()=>S&&S.mode==='pvp';
 const pvpIn=p=>p.chips>=S.tableAnte*2;

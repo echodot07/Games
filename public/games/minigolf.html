@@ -85,8 +85,9 @@ let G=null,shownOver=false;
 const myTurn=()=>G&&!G.done&&!G.moving&&!G.ball.sunk&&G.pi===Net.mySeat();
 // ---------- Host game logic ----------
 function start(players,o){o=o||{};const mine=customHoles();const course=o.course==='back'?BACK:o.course==='all'?FRONT.concat(BACK):o.course==='custom'&&mine.length?mine:FRONT;
+  const bo=o.boosts||{};o=Object.assign({},o);delete o.boosts;
   G={course:JSON.parse(JSON.stringify(course)),opts:o,players:players.map(p=>({name:p.name,uid:p.uid,color:p.color})),hole:0,pi:0,scores:players.map(()=>course.map(()=>null)),done:false,moving:false,msg:'',event:null,eventN:0,
-  inv:players.map(()=>[]),pending:players.map(()=>({})),fx:{},pups:[],pupN:0};shownOver=false;startPlayer()}
+  inv:players.map(p=>(bo[p.uid]||[]).includes('b_golf_pup')?shuffle(PKEYS.filter(k=>PUPS[k].help)).slice(0,2):[]),pending:players.map(()=>({})),fx:{},pups:[],pupN:0};shownOver=false;startPlayer()}
 function startPlayer(){const h=CRS()[G.hole];G.ball={x:h.start[0],y:h.start[1],vx:0,vy:0,last:[...h.start],strokes:0,sunk:false};G.moving=false;
   // Sabotage aimed at this player lands now; help power-ups only last for the turn they are used.
   G.fx=G.pending[G.pi]||{};G.pending[G.pi]={};spawnPups();

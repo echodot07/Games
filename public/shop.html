@@ -1,0 +1,126 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Arcade Shop</title><link rel="icon" type="image/svg+xml" href="logo.svg"><link rel="stylesheet" href="games/common.css"><style>
+main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
+.hero2{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:20px;border-radius:22px;background:linear-gradient(120deg,#3b1f6e,#7a1f5c 60%,#b8452a);box-shadow:0 18px 50px #0008;margin-bottom:18px}
+.hero2 h1{margin:0;font-size:clamp(1.6rem,4vw,2.4rem);letter-spacing:-.03em}.hero2 p{margin:4px 0 0;color:#f3e6ff}
+.bal{margin-left:auto;display:flex;align-items:center;gap:10px;padding:12px 18px;border-radius:18px;background:#0006;font-weight:900;font-size:1.6rem}.bal span{font-size:2rem}.bal small{display:block;font-size:.72rem;color:#f3e6ff;font-weight:700}
+.me{display:flex;align-items:center;gap:12px;margin-top:10px}.me .av{width:44px;height:44px;font-size:1.1rem}.me b{font-size:1.15rem}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.tabs button{padding:10px 16px;border-radius:999px;border:1px solid #4a4166;background:#ffffff0a;color:var(--text);font-weight:800;cursor:pointer}.tabs button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.sec h2{margin:18px 0 10px;font-size:1.15rem}.sec h2 small{color:var(--muted);font-weight:700;font-size:.8rem;margin-left:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.item{position:relative;display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:18px;background:linear-gradient(165deg,#241e40,#1a1630);border:1px solid #3a3160;box-shadow:0 10px 26px #0005}
+.item.owned{border-color:#2fb36b66}.item.worn{border-color:#ffd34d;box-shadow:0 0 0 2px #ffd34d55,0 10px 26px #0005}
+.item .top2{display:flex;align-items:center;gap:10px}.item .ic{font-size:1.8rem;width:46px;height:46px;display:grid;place-items:center;border-radius:14px;background:#ffffff10;flex:none}
+.item b{font-size:1rem}.item p{margin:0;color:var(--muted);font-size:.84rem;line-height:1.35;flex:1}
+.prev{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:#0f0c1d;min-height:46px}.prev .av{width:32px;height:32px;font-size:.85rem}
+.prev .tok{font-size:1.8rem}.prev .dice{width:34px;height:34px;border-radius:9px;display:grid;grid-template-columns:repeat(3,1fr);padding:5px;gap:2px;box-shadow:inset 0 -3px 4px #0005}.prev .dice i{border-radius:50%}
+.row2{display:flex;gap:8px;align-items:center}.row2 button{flex:1;padding:10px}.price{font-weight:900;color:#ffd34d;white-space:nowrap}
+.tag{position:absolute;top:10px;right:10px;padding:2px 9px;border-radius:999px;font-size:.72rem;font-weight:900}.tag.own{background:#1f6d43;color:#cfffe2}.tag.worn{background:#ffd34d;color:#3a2600}
+.packs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.pack{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px;border-radius:18px;background:linear-gradient(170deg,#3a2a12,#241808);border:1px solid #f0b42966;text-align:center}
+.pack .coin{font-size:2.6rem;filter:drop-shadow(0 6px 10px #0008)}.pack b{font-size:1.2rem}.pack .usd{font-size:1.4rem;font-weight:900}.pack .ptag{background:#ffd34d;color:#3a2600;border-radius:999px;padding:2px 10px;font-weight:900;font-size:.75rem}
+.earn{padding:14px;border-radius:16px;background:#120f20;border:1px solid var(--line);line-height:1.6}
+.boostCount{font-weight:900;color:#5fd39a}
+/* switches like the lobby settings */
+.item input.sw{appearance:none;-webkit-appearance:none;flex:none;width:62px;height:30px;padding:0;margin:0;border-radius:99px;background:#3a3354;border:2px solid #544a78;position:relative;cursor:pointer;transition:background .2s,border-color .2s;text-transform:none;letter-spacing:0}
+.item input.sw::before{content:"OFF";position:absolute;right:8px;top:50%;transform:translateY(-50%);font:900 .62rem Inter,system-ui,sans-serif;color:#b9b1d3;letter-spacing:.04em}
+.item input.sw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px #0006}
+.item input.sw:checked{background:#2fb36b;border-color:#5fd39a}
+.item input.sw:checked::after{transform:translateX(32px)}
+.item input.sw:checked::before{content:"ON";right:auto;left:9px;color:#fff}
+.item input.sw:disabled{opacity:.6;cursor:default}
+.item input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.msgbar{position:sticky;top:8px;z-index:5;margin-bottom:10px}
+.deal .was{color:var(--muted);text-decoration:line-through;font-size:.82rem}.deal .off{position:absolute;top:10px;left:10px;padding:2px 8px;border-radius:999px;background:#ff4f8b;color:#fff;font-weight:900;font-size:.72rem}
+.deal{padding-top:34px}.bundle{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));padding:16px;border-radius:20px;background:linear-gradient(130deg,#3a1f6e,#7a1f5c);border:1px solid #b46ad8}
+.bundle .bh{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bundle .bh h2{margin:0}
+.timer{font-weight:900;color:#ffd34d}.hist td,.hist th{padding:8px;border-bottom:1px solid #2c2546;text-align:left;font-size:.88rem}.hist{width:100%;border-collapse:collapse}
+.giftBtn{flex:none!important;padding:10px 12px!important}
+.item .rarTag{position:absolute;bottom:10px;right:10px}
+@media (max-width:560px){.tabs button{padding:8px 12px;font-size:.85rem}}
+</style></head><body>
+<header class="top"><div class="brand"><a class="home" href="/" title="Game Night Arcade home"><img src="/logo.svg" alt="Game Night Arcade"></a> Arcade Shop</div><div class="row"><a class="back" href="/">← Menu</a></div></header>
+<div id="siteNav"></div>
+<main><div class="hero2"><div><h1>🛒 Arcade Shop</h1><p>Win games against other players to earn coins. Spend them on looks and boosts.</p><div class="me" id="me"></div></div><div class="bal" title="Your coins"><span>🪙</span><div id="bal">…<small>coins</small></div></div></div>
+<div class="tabs" id="tabs" role="tablist"><button data-t="daily">🔥 Daily deals</button><button class="on" data-t="cos">✨ Cosmetics</button><button data-t="season">🎫 Season</button><button data-t="boost">⚡ Boosts</button><button data-t="owned">🎒 Owned</button><button data-t="history">🧾 History</button><button data-t="coins">🪙 Get coins</button></div>
+<div id="view"></div></main>
+<script src="games/common.js"></script><script src="hub.js"></script><script>
+let D=null,tab='cos',ME=null;
+const SLOTS=[['name','🎨 Name colors','Seen in chat, lobbies, friends lists and leaderboards'],['frame','🖼️ Avatar frames','A ring around your picture everywhere'],['title','🏷️ Titles','A tag next to your name'],['token','♟️ Monopoly tokens','Your piece on the World Monopoly board'],['dice','🎲 Dice skins','Your dice in Monopoly, Block Baron and Yahtzee'],[null,'🎁 Extras','']];
+const STYLE_FR={gold:'fr-gold',fire:'fr-fire',rainbow:'fr-rainbow',diamond:'fr-diamond'};
+async function load(){const r=await fetch('/api/shop');if(r.status===401){location.href='/?next=/shop.html';return}D=await r.json();
+  const m=await fetch('/api/me').then(x=>x.json());ME=m.user;Hub.setMe(ME);
+  if(!document.getElementById('siteNav').innerHTML){document.getElementById('siteNav').innerHTML=Hub.navHTML('shop');Hub.mobileNav('shop');Hub.connect()}
+  [DAILY,INV,FRIENDS]=await Promise.all([Hub.api('/api/shop/daily'),Hub.api('/api/shop/inventory'),Hub.api('/api/friends')]);draw()}
+let DAILY=null,INV=null,FRIENDS=null,HIST=null;
+async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(x=>x.json()).catch(()=>({error:'Could not reach the server.'}));
+  if(r.error){toast(r.error);if(typeof SFX!=='undefined')SFX.play('error');return null}if(r.wallet){D.wallet=r.wallet;ME.cos=r.wallet.cos;ME.coins=r.wallet.coins}draw();return r}
+function toast(t){let el=document.getElementById('netToast');if(!el){el=document.createElement('div');el.id='netToast';el.setAttribute('role','status');document.body.append(el)}el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2600)}
+const av=(cls)=>ME.avatar?`<img class="av ${cls||''}" src="${esc(ME.avatar)}" alt="">`:`<span class="av ${cls||''}">${esc((ME.name||'?')[0].toUpperCase())}</span>`;
+// A preview of each cosmetic on your own name and avatar.
+function preview(it){if(it.slot==='name')return `${av()}<b class="nm-${it.style}">${esc(ME.name)}</b>`;
+  if(it.slot==='frame')return `${av(STYLE_FR[it.style])}<b>${esc(ME.name)}</b>`;
+  if(it.slot==='title')return `${av()}<b>${esc(ME.name)}</b><em class="ttl">${esc(it.text)}</em>`;
+  if(it.slot==='token')return `<span class="tok">${it.emoji}</span><span class="muted">on the board</span>`;
+  if(it.slot==='dice')return `<span class="dice" style="background:${it.color}">${[1,0,1,0,1,0,1,0,1].map(k=>`<i style="background:${k?it.pip:'transparent'}"></i>`).join('')}</span><span class="muted">your rolls</span>`;
+  return `<span class="tok">💀 🤡 🐐 💸 🫡 🍿</span>`}
+function draw(){const W=D.wallet;$('bal').innerHTML=`${W.coins.toLocaleString()}<small>coins</small>`;
+  $('me').innerHTML=`${av(ME.cos&&ME.cos.frame?STYLE_FR[ME.cos.frame]:'')}<b class="${ME.cos&&ME.cos.name?'nm-'+ME.cos.name:''}">${esc(ME.name)}</b>${ME.cos&&ME.cos.title?`<em class="ttl">${esc(ME.cos.title)}</em>`:''}`;
+  document.querySelectorAll('#tabs [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  let h='';
+  if(tab==='cos')for(const[slot,title,sub]of SLOTS){const items=D.catalog.filter(x=>x.kind!=='boost'&&x.slot===slot);if(!items.length)continue;
+    h+=`<section class="sec"><h2>${title}<small>${sub}</small></h2><div class="grid">${items.map(it=>{const own=W.owned.includes(it.id),worn=it.slot&&W.equipped[it.slot]===it.id;
+      return `<div class="item${own?' owned':''}${worn?' worn':''}">${worn?'<span class="tag worn">WEARING</span>':own?'<span class="tag own">OWNED</span>':''}<div class="top2"><span class="ic">${it.icon}</span><b>${esc(it.name)}</b></div><div class="prev">${preview(it)}</div><p>${esc(it.desc)}</p>
+        <div class="row2">${own?(it.slot?(worn?`<button class="ghost" data-uneq="${it.slot}">Take off</button>`:`<button class="secondary" data-eq="${it.id}" data-slot="${it.slot}">Wear</button>`):'<button class="ghost" disabled>Unlocked ✓</button>'):`<span class="price">🪙 ${it.price}</span><button class="primary" data-buy="${it.id}"${W.coins<it.price?' disabled title="Not enough coins"':''}>Buy</button>`}${it.slot!==undefined?`<button class="ghost giftBtn" data-gift="${it.id}" title="Gift to a friend" aria-label="Gift ${esc(it.name)} to a friend">🎁</button>`:''}</div>${it.rarity?`<span class="rarTag rar-${it.rarity}">${it.rarity}</span>`:''}</div>`}).join('')}</div></section>`}
+  if(tab==='daily')h+=dailyHTML(W);
+  if(tab==='season')h+=seasonHTML();
+  if(tab==='owned')h+=ownedHTML();
+  if(tab==='history')h+=historyHTML();
+  if(tab==='boost'){const items=D.catalog.filter(x=>x.kind==='boost');h+='<p class="muted" style="margin:0 0 8px">⚖️ Boosts only work in casual games. Ranked matches and tournaments always start everyone equal.</p>';
+    h+=`<section class="sec"><h2>⚡ Boosts<small>Each one is used up when your next matching game starts. Turn one off to save it for later.</small></h2><div class="grid">${items.map(it=>{const n=W.boosts[it.id]||0,on=W.armed[it.id]!==false;
+      return `<div class="item${n?' owned':''}"><div class="top2"><span class="ic">${it.icon}</span><b>${esc(it.name)}</b></div><p>${esc(it.desc)}</p>
+        <div class="row2" style="justify-content:space-between"><span>You have <span class="boostCount">${n}</span></span>${n?`<label class="row2" style="flex:none;gap:6px;font-weight:700;font-size:.85rem">Use next game <input type="checkbox" class="sw" data-arm="${it.id}"${on?' checked':''}></label>`:''}</div>
+        <div class="row2"><span class="price">🪙 ${it.price}</span><button class="primary" data-buy="${it.id}"${W.coins<it.price?' disabled title="Not enough coins"':''}>Buy${n?' another':''}</button></div></div>`}).join('')}</div></section>`}
+  if(tab==='coins'){h+=`<section class="sec"><h2>🏆 Earn coins by winning</h2><div class="earn">Win a game against at least one other person to earn coins (wins against bots don't count).<br>
+      <b>2 coins</b> for longer games: ${D.twoCoin.map(g=>esc(gameName(g))).join(', ')}.<br><b>1 coin</b> for every other game.</div></section>
+    <section class="sec"><h2>💳 Buy coins${D.payments?'':'<small>Coming soon</small>'}</h2><div class="packs">${D.packs.map(p=>`<div class="pack">${p.tag?`<span class="ptag">${esc(p.tag)}</span>`:''}<span class="coin">🪙</span><b>${esc(p.label)}</b><span class="usd">$${(p.cents/100).toFixed(2)}</span><button class="primary wide" data-pack="${p.id}"${D.payments?'':' disabled'}>${D.payments?'Buy':'Coming soon'}</button></div>`).join('')}</div>
+      <p class="muted" style="font-size:.8rem">${D.payments?'Payments are handled securely by Stripe. Coins appear in your account as soon as the payment goes through.':'Coin purchases open once the arcade sets up payments. You can still earn coins by winning.'}</p></section>`}
+  $('view').innerHTML=h;
+  document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=async()=>{const it=D.catalog.find(x=>x.id===b.dataset.buy);if(!confirm('Buy '+it.name+' for '+it.price+' coins?'))return;if(await post('/api/shop/buy',{item:it.id})){toast('✅ '+it.name+(it.kind==='boost'?' added':' unlocked'));SFX.play('buy')}});
+  document.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>post('/api/shop/equip',{slot:b.dataset.slot,item:b.dataset.eq}));
+  document.querySelectorAll('[data-uneq]').forEach(b=>b.onclick=()=>post('/api/shop/equip',{slot:b.dataset.uneq,item:null}));
+  document.querySelectorAll('[data-arm]').forEach(c=>c.onchange=()=>post('/api/shop/arm',{item:c.dataset.arm,on:c.checked}));
+  document.querySelectorAll('[data-deal]').forEach(b=>b.onclick=async()=>{const o=DAILY.offers.find(x=>x.offer===b.dataset.deal)||(DAILY.bundle&&DAILY.bundle.offer===b.dataset.deal?DAILY.bundle:null);if(!o)return;const name=o.info&&o.info.name||'the bundle';if(!confirm('Buy '+name+' for '+o.price+' coins?'))return;b.disabled=true;
+    const r=await Hub.api('/api/shop/purchase',{offer:o.offer,key:o.offer+':'+Date.now()});if(r.error){toast(r.error);SFX.play('error');b.disabled=false;return}SFX.play('buy');toast('✅ Unlocked! Find it in Owned.');await load()});
+  document.querySelectorAll('[data-gift]').forEach(b=>b.onclick=()=>giftDialog(b.dataset.gift,b.dataset.offer));
+  document.querySelectorAll('[data-wear]').forEach(b=>b.onclick=()=>post('/api/shop/equip',{slot:b.dataset.slot,item:b.dataset.wear}).then(load));
+  document.querySelectorAll('[data-off]').forEach(b=>b.onclick=()=>post('/api/shop/equip',{slot:b.dataset.off,item:null}).then(load));
+  document.querySelectorAll('[data-prv]').forEach(b=>b.onclick=()=>{const it=(DAILY.season.items||[]).find(x=>x.id===b.dataset.prv);if(it)toast(it.desc)});
+  document.querySelectorAll('[data-pack]').forEach(b=>b.onclick=async()=>{b.disabled=true;const r=await post('/api/shop/checkout',{pack:b.dataset.pack});if(r&&r.url)location.href=r.url;else b.disabled=false})}
+const NAMES={'world-monopoly':'World Monopoly','block-baron':'Block Baron',holdem:"Hold'em",chess:'Chess',minigolf:'Minigolf',ludo:'Ludo',codewords:'Code Words','draw-guess':'Draw & Guess',mancala:'Mancala',tanks:'Tanks'};
+const gameName=g=>NAMES[g]||g;
+document.querySelectorAll('#tabs [data-t]').forEach(b=>b.onclick=async()=>{tab=b.dataset.t;history.replaceState(null,'','#'+tab);if(tab==='history')HIST=await Hub.api('/api/shop/history');draw()});
+if(['daily','cos','season','boost','owned','history','coins'].includes(location.hash.slice(1)))tab=location.hash.slice(1);
+if(tab==='history')Hub.api('/api/shop/history').then(x=>{HIST=x;if(D)draw()});
+// ---- Daily deals and the weekly bundle ----
+function dailyHTML(W){if(!DAILY||DAILY.error)return '<p class="muted">The daily shop is not available right now.</p>';
+  const card=o=>{const it=o.info;return `<div class="item deal${o.owned?' owned':''} rar-${esc(it.rarity||'common')}"><span class="off">-${o.off}%</span>${o.owned?'<span class="tag own">OWNED</span>':''}<div class="top2"><span class="ic">${esc(it.icon)}</span><b>${esc(it.name)}</b></div><div class="prev">${Hub.preview(it,ME)}</div><p>${esc(it.desc||'')}</p>
+    <div class="row2">${o.owned?'<button class="ghost" disabled>Owned ✓</button>':`<span class="price">🪙 ${o.price} <span class="was">${o.was}</span></span><button class="primary" data-deal="${esc(o.offer)}"${W.coins<o.price?' disabled title="Not enough coins"':''}>Buy</button>`}<button class="ghost giftBtn" data-gift="${esc(o.item)}" data-offer="${esc(o.offer)}" aria-label="Gift ${esc(it.name)}">🎁</button></div><span class="rarTag rar-${esc(it.rarity||'common')}">${esc(it.rarity||'')}</span></div>`};
+  const b=DAILY.bundle,owned=b?b.owned.length:0,price=b?Math.round(b.price*(b.items.length-owned)/b.items.length):0;
+  return `<section class="sec"><h2>🔥 Today's deals<small>New deals in <span class="timer" data-until="${DAILY.resetsAt}"></span> (midnight UTC)</small></h2><div class="grid">${DAILY.offers.map(card).join('')}</div></section>
+  ${b?`<section class="sec"><h2>⭐ Weekly featured bundle<small>Ends in <span class="timer" data-until="${b.ends}"></span></small></h2><div class="bundle"><div class="bh"><h2>${esc(b.name)}</h2><span class="off" style="position:static">-${b.off}%</span><span class="price" style="margin-left:auto;font-size:1.2rem">🪙 ${price} <span class="was">${b.was}</span></span>${owned>=b.items.length?'<button class="ghost" disabled>Owned ✓</button>':`<button class="primary" data-deal="${esc(b.offer)}"${W.coins<price?' disabled':''}>Buy bundle</button>`}</div>${b.info.map(it=>`<div class="item${b.owned.includes(it.id)?' owned':''}"><div class="top2"><span class="ic">${esc(it.icon)}</span><b>${esc(it.name)}</b></div><div class="prev">${Hub.preview(it,ME)}</div><span class="rarTag rar-${esc(it.rarity)}" style="position:static;align-self:flex-start">${esc(it.rarity)}</span></div>`).join('')}<small style="grid-column:1/-1">Already own part of it? You only pay for the rest.</small></div></section>`:''}`}
+function seasonHTML(){if(!DAILY||!DAILY.season)return '';const s=DAILY.season;return `<section class="sec"><h2>${esc(s.theme.emoji)} Season ${s.n} collection: ${esc(s.theme.name)}<small>Earned on the season pass, ends in <span class="timer" data-until="${s.end}"></span></small></h2><div class="grid">${s.items.map(it=>`<div class="item${(INV.owned||[]).some(o=>o.id===it.id)?' owned':''}"><div class="top2"><span class="ic">${esc(it.icon)}</span><b>${esc(it.name)}</b></div><div class="prev">${Hub.preview(it,ME)}</div><p>${esc(it.desc||'')}</p><div class="row2">${(INV.owned||[]).some(o=>o.id===it.id)?'<button class="ghost" disabled>Unlocked ✓</button>':'<a class="secondary" href="/hub.html#pass" style="flex:1;text-align:center;text-decoration:none;padding:10px;border-radius:10px">Earn on the pass</a>'}</div><span class="rarTag rar-${esc(it.rarity)}">${esc(it.rarity)}</span></div>`).join('')}</div></section>`}
+const SLOT_NAMES={name:'🎨 Name colors',frame:'🖼️ Frames',title:'🏷️ Titles',token:'♟️ Monopoly tokens',dice:'🎲 Dice',banner:'🌄 Profile banners',victory:'🎆 Win celebrations',null:'🎁 Emotes and extras'};
+function ownedHTML(){if(!INV||INV.error)return '';const by={};for(const it of INV.owned)(by[it.slot]=by[it.slot]||[]).push(it);
+  if(!INV.owned.length)return '<div class="earn">Nothing yet. Buy something, claim season pass rewards, or level up your game mastery to unlock cosmetics.</div>';
+  return Object.keys(SLOT_NAMES).filter(k=>by[k]).map(k=>`<section class="sec"><h2>${SLOT_NAMES[k]}</h2><div class="grid">${by[k].map(it=>{const worn=it.slot&&INV.equipped[it.slot]===it.id;return `<div class="item owned${worn?' worn':''}">${worn?'<span class="tag worn">WEARING</span>':''}<div class="top2"><span class="ic">${esc(it.icon||'🎁')}</span><b>${esc(it.name)}</b></div><div class="prev">${Hub.preview(it,ME)}</div><p>${esc(it.desc||'')}${it.source?' · from '+esc(it.source):''}</p><div class="row2">${it.slot?(worn?`<button class="ghost" data-off="${it.slot}">Take off</button>`:`<button class="secondary" data-wear="${esc(it.id)}" data-slot="${it.slot}">Wear</button>`):'<button class="ghost" disabled>Unlocked ✓</button>'}</div>${it.rarity?`<span class="rarTag rar-${esc(it.rarity)}">${esc(it.rarity)}</span>`:''}</div>`}).join('')}</div></section>`).join('')}
+function historyHTML(){if(!HIST)return '<p class="muted">Loading…</p>';if(!HIST.history.length)return '<div class="earn">No purchases yet.</div>';
+  const what=x=>({buy:'Bought',pack:'Coin pack','gift-sent':'Gift sent','gift-received':'Gift received',pass:'Season pass',refunded:'Refunded',disputed:'Disputed'}[x.kind]||x.kind);
+  return `<section class="sec"><h2>🧾 Purchase history</h2><div class="earn" style="overflow-x:auto"><table class="hist"><tr><th>When</th><th>What</th><th>Item</th><th>Price</th></tr>${HIST.history.map(x=>`<tr><td>${Hub.when(x.at)}</td><td>${what(x)}${x.toName?' to '+esc(x.toName):''}${x.fromName?' from '+esc(x.fromName):''}</td><td>${x.info?esc(x.info.icon)+' '+esc(x.info.name):x.pack?esc(x.pack):x.season?'Season '+x.season:esc(x.item||'')}</td><td>${x.price?'🪙 '+x.price:x.coins?'+'+x.coins+' 🪙':''}</td></tr>`).join('')}</table></div><p class="muted" style="font-size:.8rem">Questions about a card payment or a refund? Contact the arcade admins on Discord. Coins can't be traded or cashed out.</p></section>`}
+// ---- Gifting ----
+function giftDialog(itemId,offer){const fr=(FRIENDS&&FRIENDS.friends)||[];const it=(D.catalog.find(x=>x.id===itemId))||(DAILY.offers.find(o=>o.item===itemId)||{}).info;const price=offer?(DAILY.offers.find(o=>o.offer===offer)||{}).price:it.price;
+  const m=document.createElement('div');m.className='modal-back';m.innerHTML=`<div class="modal" role="dialog" aria-modal="true"><h2>🎁 Gift ${esc(it.icon)} ${esc(it.name)}</h2><p class="muted">Costs you 🪙 ${price}. Only friends can receive gifts, and only cosmetics they don't own yet.</p>${fr.length?`<label>Send to<select id="gfTo">${fr.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}</select></label><div class="row" style="margin-top:12px"><button class="ghost" id="gfNo">Cancel</button><button class="primary" id="gfGo">Send gift</button></div>`:'<p>Add friends on the home page first.</p><button class="ghost wide" id="gfNo">Close</button>'}</div>`;
+  document.body.append(m);m.querySelector('#gfNo').onclick=()=>m.remove();const go=m.querySelector('#gfGo');
+  if(go)go.onclick=async()=>{go.disabled=true;const to=m.querySelector('#gfTo').value;const r=await Hub.api('/api/shop/gift',offer?{to,offer,key:offer+':'+to+':'+Date.now()}:{to,item:itemId,key:itemId+':'+to+':'+Date.now()});if(r.error){toast(r.error);SFX.play('error');go.disabled=false;return}m.remove();SFX.play('buy');toast('🎁 Gift sent!');load()}}
+const q=new URLSearchParams(location.search);if(q.has('paid')){tab='coins';setTimeout(()=>toast('🎉 Thanks! Your coins will appear in a moment.'),400);setTimeout(load,3000)}if(q.has('cancelled')){tab='coins';setTimeout(()=>toast('Payment cancelled. No charge was made.'),400)}
+load();
+</script></body></html>

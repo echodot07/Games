@@ -225,6 +225,7 @@ button.tpc:hover{border-color:#ffffff40;transform:translateY(-1px)}
 .tdeal2 .tfair{display:inline-block;margin-top:8px}
 .trade2 .tacts{margin-top:0}.trade2 #tErr{min-height:0;margin:8px 0}.trade2 #tGo{min-width:220px}
 @media (max-width:620px){.drow{flex-direction:column;gap:4px}.drow .dl{width:auto;padding:0}.trade2 #tGo{min-width:0;flex:1}}
+.tkm .tk.emo{font-size:clamp(14px,2vw,24px);text-shadow:none}
 </style></head><body>
 <header class="top"><div class="brand"><i>🌍</i> World Monopoly</div><div class="row"><a class="back" href="/">← Menu</a><button class="ghost" id="newGame" hidden>Back to lobby</button></div></header>
 <main class="wrap" style="max-width:none;padding-top:10px"><div class="layout">
@@ -310,7 +311,8 @@ const RL=()=>(G&&G.rules)||DEF_RULES;
 function start(players,o){o=o||{};const turnSec=[60,90,120].includes(+o.turn)?+o.turn:0;const map=MAPS[o.map]?o.map:'big';useMap(map);
   const rules={double:o.r_double!==false,vacation:o.r_vac!==false,auction:o.r_auction!==false,jailRent:o.r_jail===true,mortgage:o.r_mort!==false,even:o.r_even!==false},cash0=Math.max(100,Math.min(20000,+o.cash||1500));
   if(o.shuffle===true)players=shuffle([...players]);
-  G={map,opts:o,rules,cash0,players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,bot:p.bot,cash:cash0,pos:0,jail:0,cards:0,out:false,dbl:0})),props:{},turn:0,phase:'roll',dice:[1,1],rollN:0,doubles:false,log:[],chance:shuffle([...CH.keys()]),chest:shuffle([...TR.keys()]),card:null,creditor:null,msg:'',auction:null,trade:null,asked:[],winner:-1,pot:0};ST();sampleWorth();shownOver=false;log('Game started on the '+MAPS[map].name+' map. Everyone has '+$$(cash0)+'.'+(o.shuffle===true?' Turn order was shuffled.':''));G.msg=cur().name+', roll the dice.';
+  G={map,opts:o,rules,cash0,players:players.map(p=>({name:p.name,uid:p.uid,color:p.color,bot:p.bot,cash:cash0,pos:0,jail:0,cards:0,out:false,dbl:0})),props:{},turn:0,phase:'roll',dice:[1,1],rollN:0,doubles:false,log:[],chance:shuffle([...CH.keys()]),chest:shuffle([...TR.keys()]),card:null,creditor:null,msg:'',auction:null,trade:null,asked:[],winner:-1,pot:0};ST();sampleWorth();shownOver=false;{const bo=o.boosts||{};G.players.forEach(p=>{const b=bo[p.uid]||[];if(b.includes('b_mono_cash')){p.cash+=500;log('⚡ '+p.name+' starts with a +$500 boost.')}if(b.includes('b_mono_jail')){p.cards++;log('⚡ '+p.name+' starts with a jail-free card.')}});if(G.opts){G.opts=Object.assign({},G.opts);delete G.opts.boosts}}
+  log('Game started on the '+MAPS[map].name+' map. Everyone has '+$$(cash0)+'.'+(o.shuffle===true?' Turn order was shuffled.':''));G.msg=cur().name+', roll the dice.';
   // Colors: a fresh game asks everyone; "play again" keeps the colors already picked.
   G.players.forEach((q,i)=>{q.picked=!!players[i].keep||!!q.bot;if(!q.picked)q.color='#8a84a3'});G.turnSec=turnSec;G.turnAt=Date.now();
   if(G.players.some(q=>!q.picked)){G.phase='colors';G.pickEnd=Date.now()+PICK_SEC*1000;G.msg='Pick your color.';G.players.forEach(q=>{if(q.bot)q.picked=false});return render()}
@@ -508,7 +510,7 @@ const TK={};
 function tokenXY(i){const t=$('tiles')&&$('tiles').children[i];return t?[t.offsetLeft+t.offsetWidth/2,t.offsetTop+t.offsetHeight*.68]:[0,0]}
 function placeTokens(){const layer=$('tokLayer');if(!layer||!G||!B)return;
   G.players.forEach((p,i)=>{let e=TK[i];if(!e||!e.el.isConnected){const el=document.createElement('div');el.className='tkm';el.innerHTML='<i class="tk"></i>';layer.append(el);e=TK[i]={el,dp:p.pos%N,next:0,flip:false,snap:true}}
-    e.el.firstChild.style.background=p.color;e.el.firstChild.textContent=(p.name||'?')[0].toUpperCase();e.el.classList.toggle('cur',i===G.turn&&G.phase!=='over');e.el.hidden=!!p.out;e.el.title=p.name});
+    e.el.firstChild.style.background=p.color;{const tk=(Net.cosOf(p.uid)||{}).token;e.el.firstChild.textContent=tk||(p.name||'?')[0].toUpperCase();e.el.firstChild.classList.toggle('emo',!!tk)}e.el.classList.toggle('cur',i===G.turn&&G.phase!=='over');e.el.hidden=!!p.out;e.el.title=p.name});
   const at={};G.players.forEach((p,i)=>{if(!p.out)(at[TK[i].dp]=at[TK[i].dp]||[]).push(i)});
   for(const pos in at){const list=at[pos],[x,y]=tokenXY(+pos),sz=(TK[list[0]].el.firstChild.offsetWidth||14)*1.05,n=list.length;
     list.forEach((i,k)=>{const e=TK[i],dx=n>1?(k%3-(Math.min(n,3)-1)/2)*sz:0,dy=n>3?(Math.floor(k/3)-.5)*sz:0;
@@ -577,7 +579,7 @@ function render(){
   const turnTxt=G.phase==='over'||G.phase==='colors'?'':(mine?'Your turn':p.name+'’s turn')+(G.turnSec&&!p.bot&&G.tLeft>0?' · ⏱ '+G.tLeft+'s':'');
   $('tiles').innerHTML=html;placeTokens();html=`${RL().vacation?'':'<!--'}<div class="potbar" title="Taxes, fines and fees collect here. Land on Vacation to win it all.">🏖️ Vacation pot <b>${$$(G.pot||0)}</b></div>${RL().vacation?'':'-->'}${G.card?`<div class="cardbox${G.card.k==='lucky'||G.card.k==='pot'?' lucky':''}">${G.card.k==='chance'?'❓ Surprise':G.card.k==='chest'?'🎁 Treasure':G.card.k==='pot'?'🏖️ Jackpot':'🍀 Lucky'}: ${esc(G.card.x)}</div>`:''}${turnTxt?`<div class="turnbar${mine?' mine':''}">${esc(turnTxt)}</div>`:''}${picking?'<div class="pickbar">✈️ Click any space on the board to teleport there</div>':''}<div class="cmsg" style="color:${p.color}">${esc(G.msg)}</div>${extra}<div class="acts">${acts}</div><div class="log">${G.log.slice(0,4).map(l=>`<div>${esc(l)}</div>`).join('')}</div>`;
   $('cInfo').innerHTML=html;
-  if(G.rollN!==lastRoll){const first=lastRoll===0&&G.rollN>1;lastRoll=G.rollN;if(G.rollN){if(first)dice3.set(G.dice);else{dice3.roll(G.dice);diceShow(G.dice)}}}
+  if(G.rollN!==lastRoll){const first=lastRoll===0&&G.rollN>1;lastRoll=G.rollN;if(G.rollN){if(first)dice3.set(G.dice);else{{const ds=(Net.cosOf(cur().uid)||{}).dice;[dice3.el,bigDice.el].forEach(e=>{if(ds){e.style.setProperty('--dc',ds.color);e.style.setProperty('--pc',ds.pip)}else{e.style.removeProperty('--dc');e.style.removeProperty('--pc')}})}dice3.roll(G.dice);diceShow(G.dice)}}}
   $('board').querySelectorAll('.tile').forEach(t=>t.onclick=()=>picking?Net.act({a:'tp',i:+t.dataset.i}):info(+t.dataset.i));
   $('board').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==='trade')return openTrade();if(a==='manage')return manage();if(a==='bankrupt')return confirmBankrupt();if(a==='results')return endScreen();Net.act({a})});
   $('board').querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>Net.act({a:'color',c:b.dataset.col}));

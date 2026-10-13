@@ -1,0 +1,165 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Arcade World</title><meta name="description" content="Walk around a 3D arcade with other players and jump into any game."><link rel="icon" type="image/svg+xml" href="logo.svg"><link rel="stylesheet" href="games/common.css"><style>
+body.in3d{overflow:hidden;overscroll-behavior:none}body.in3d::before{display:none}
+#stage{position:fixed;inset:0;z-index:1;touch-action:none}#stage canvas{display:block;width:100%;height:100%;outline:none}
+.hud{position:fixed;z-index:3;pointer-events:none}.hud>*{pointer-events:auto}
+#hudTop{top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#hudTop .chip{padding:8px 12px;border-radius:999px;background:#0b0918cc;border:1px solid #3a3160;font-weight:800;font-size:.85rem;backdrop-filter:blur(6px)}
+#hudTop .sp{flex:1}
+#prompt{left:50%;bottom:120px;transform:translateX(-50%);padding:10px 16px;border-radius:999px;background:#0b0918e6;border:1px solid #f5a524;font-weight:800;white-space:nowrap}
+#emotes{left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:6px;padding:6px;border-radius:999px;background:#0b0918cc;border:1px solid #3a3160}
+#emotes button{width:42px;height:42px;border-radius:50%;border:0;background:#ffffff10;font-size:1.3rem}
+#panel{right:12px;top:64px;width:min(360px,calc(100vw - 24px));padding:16px;border-radius:18px;background:linear-gradient(165deg,#241e40f2,#1a1630f2);border:1px solid #4a3f78;box-shadow:0 18px 40px #0009}
+#panel h2{margin:4px 0}#panel .art{display:flex;gap:10px;align-items:center;font-size:2.4rem;padding:12px;border-radius:14px;margin-bottom:8px}
+#joy{left:22px;bottom:90px;width:120px;height:120px;border-radius:50%;background:#ffffff10;border:2px solid #ffffff30;display:none;touch-action:none}
+#joy i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#ffffff40;border:2px solid #fff8}
+body.touch #joy{display:block}#help{left:12px;bottom:16px;font-size:.78rem;color:#cfc7e6;background:#0b0918b3;padding:8px 10px;border-radius:10px;max-width:260px}body.touch #help{display:none}
+/* 2D view */
+main.flat{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+.heroA{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:22px;border-radius:22px;background:linear-gradient(120deg,#1b3a6b,#3a1f6e 60%,#7a1f5c);box-shadow:0 18px 50px #0008;margin-bottom:16px}.heroA h1{margin:0;font-size:clamp(1.6rem,4vw,2.4rem)}.heroA .grow{flex:1;min-width:240px}
+.mach{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.m2{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:18px;border:1px solid #ffffff22;box-shadow:0 10px 26px #0005;color:#fff;min-height:170px}
+.m2 .ic{font-size:2rem}.m2 small{color:#ffffffcc}.m2 .row{margin-top:auto}.m2 .row a{padding:8px 12px;font-size:.85rem}
+.zones{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));margin:0 0 16px}.zones a{padding:14px;border-radius:16px;background:#120f20;border:1px solid var(--line);color:inherit;text-decoration:none;font-weight:800;display:flex;gap:8px;align-items:center}
+.q{display:flex;gap:6px;align-items:center}.q button{padding:8px 12px;border-radius:999px;border:1px solid #4a4166;background:#ffffff0a;color:var(--text);font-weight:800}.q button.on{background:var(--accent);color:var(--accent-ink)}
+#loading3d{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#0b0918;font-weight:900;font-size:1.2rem}
+</style></head><body>
+<header class="top" id="topbar"><div class="brand"><a class="home" href="/" title="Home"><img src="/logo.svg" alt="Game Night Arcade"></a> Arcade World</div><div class="row"><a class="ghost coinChip" href="/shop.html">🪙 <b>…</b></a></div></header>
+<div id="siteNav"></div>
+<main class="flat" id="flat"><div class="heroA"><div style="font-size:3.2rem">🕹️</div><div class="grow"><h1>Arcade World</h1><p style="margin:6px 0 0;color:#e6e0f5">Walk around a 3D arcade with everyone online, read the leaderboard wall, wave at friends and step up to any machine to play.</p></div>
+  <div class="form2" style="display:grid;gap:8px;min-width:220px"><button class="primary" id="enter3d" style="font-size:1.05rem">Enter 3D arcade</button><div class="q" role="group" aria-label="Graphics quality"><span class="muted">Graphics</span><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button></div><small class="muted" id="glNote"></small></div></div>
+  <div class="zones"><a href="/hub.html#tournaments">🏆 Tournament gate</a><a href="/hub.html#ranked">⚔️ Ranked arena</a><a href="/shop.html">🛒 Shop</a><a href="/hub.html#clans">🛡️ Clan hall</a><a href="/hub.html#party">🎉 Party lounge</a><a href="/hub.html#leaderboards">📊 Leaderboards</a></div>
+  <h2>Machines <small class="muted" id="liveNote"></small></h2><div class="mach" id="machines"></div></main>
+<div id="stage" hidden></div>
+<div class="hud" id="hudTop" hidden><button class="ghost chip" id="exit3d">← 2D view</button><span class="chip" id="hereChip">👥 …</span><span class="sp"></span><span class="chip">🪙 <b data-coins>…</b></span><button class="ghost chip" id="qBtn" title="Graphics quality">⚙️ <span id="qLbl"></span></button><button class="ghost chip" id="musBtn" title="Music">🎵</button></div>
+<div class="hud" id="prompt" hidden></div>
+<div class="hud" id="emotes" hidden></div>
+<div class="hud" id="panel" hidden></div>
+<div class="hud" id="joy" hidden><i></i></div>
+<div class="hud" id="help" hidden>Move: WASD / arrows · Turn camera: drag · Interact: E or click · Emotes: 1–8</div>
+<script src="games/common.js"></script><script src="hub.js"></script><script>
+const H=Hub,e=H.esc,DESC={"world-monopoly":{"d":"Buy cities around the world, build hotels, trade and bid at auctions. Pick a small, big or very big map, or the Lucky map. Full rules you can customize.","c":"#2fb36b","g1":"#11998e","g2":"#2b5876","p":"2–6 players","t":"board"},"uno":{"d":"Match colors and numbers, drop skips, reverses and +4s, and shout UNO before your last card.","c":"#ff9a5a","g1":"#ff512f","g2":"#f09819","p":"2–6 players","t":"cards"},"ludo":{"d":"Pick your color, race all four pawns home, and knock rivals back to start.","c":"#ef5b5b","g1":"#ee0979","g2":"#ff6a00","p":"2–4 players","t":"board"},"blackjack":{"d":"Beat the 3D dealer to 21. Hit, stand, double down or split pairs.","c":"#f8bd59","g1":"#134e5e","g2":"#71b280","p":"1–5 players","t":"cards"},"holdem":{"d":"No-limit poker at a glowing fantasy table. Bluff, raise and go all in.","c":"#b04dff","g1":"#4a00e0","g2":"#8e2de2","p":"2–8 players","t":"cards"},"minigolf":{"d":"A 3D course with hills, water and a bridge. Grab power-ups to help yourself or sabotage rivals.","c":"#5fd39a","g1":"#56ab2f","g2":"#1f9ec9","p":"1–4 players","t":"skill"},"three-card":{"d":"Ante up, add a Pair Plus bet, then play or fold against the dealer.","c":"#3fd6c0","g1":"#0f9b8e","g2":"#0a4f5c","p":"1–4 players","t":"cards"},"eight-ball":{"d":"Claim solids or stripes, clear your group, then sink the 8 to win.","c":"#4fb3ff","g1":"#1d976c","g2":"#093028","p":"2 players","t":"skill"},"draw-guess":{"d":"One player draws a secret word while everyone races to guess it.","c":"#ff7eb6","g1":"#f857a6","g2":"#ff5858","p":"2–8 players","t":"party"},"darts":{"d":"Play 301 or 501 in the pub. Steady your wobbling aim and check out on exactly zero.","c":"#ff8a5c","g1":"#232526","g2":"#b21f1f","p":"1–4 players","t":"skill"},"block-baron":{"d":"Buy blocks, collect rent and upgrade your color sets. Last baron standing wins.","c":"#e8c46a","g1":"#f7971e","g2":"#8e44ad","p":"2–4 players","t":"board"},"trivia":{"d":"A quiz show on everyone's phone. Answer fast for more points, build streaks and top the podium.","c":"#c38bff","g1":"#7f00ff","g2":"#e100ff","p":"1–12 players","t":"party"},"codewords":{"d":"Two teams, two spymasters, 25 words. Give one-word clues, find your agents and dodge the assassin.","c":"#ff7a85","g1":"#cb2d3e","g2":"#2f5fe0","p":"4–12 players","t":"party"},"chess":{"d":"The classic, with every rule. Tap a piece to see its moves, offer a draw, or take on the bot.","c":"#efd9b4","g1":"#8e6e4b","g2":"#3a2a1a","p":"2 players","t":"board"},"checkers":{"d":"Jump, chain captures and crown your kings. Forced captures on or off.","c":"#ff5a6a","g1":"#c31432","g2":"#240b36","p":"2 players","t":"board"},"connect4":{"d":"Drop discs and line up four in a row before your rival does. Quick rematches.","c":"#ffd23f","g1":"#2f6fe0","g2":"#1d2b64","p":"2 players","t":"board"},"battleship":{"d":"Hide your fleet, then hunt the enemy ships square by square. Hits explode, misses splash.","c":"#4fb3ff","g1":"#0f4c75","g2":"#3282b8","p":"2 players","t":"board"},"yahtzee":{"d":"Roll five 3D dice up to three times, hold the keepers and fill your scorecard.","c":"#ffd27a","g1":"#f7971e","g2":"#c2185b","p":"1–6 players","t":"party"},"dots-boxes":{"d":"Draw lines, complete boxes and steal extra turns in the classic pencil-and-paper strategy game.","c":"#43d9c0","g1":"#167c80","g2":"#1d3557","p":"2–4 players","t":"board"},"twenty-questions":{"d":"Think of anything, answer yes-or-no questions, and see who can uncover the secret.","c":"#c5a4ff","g1":"#654ea3","g2":"#93278f","p":"2–12 players","t":"party"},"knockout":{"d":"Shove rivals across a tiny arena and send them over the edge. Last fighter standing wins.","c":"#ff7180","g1":"#c31432","g2":"#5c164e","p":"2–8 players","t":"board"},"tanks":{"d":"Turn, move and fire through a tactical battlefield. Three hits knock a tank out.","c":"#a8d26d","g1":"#3f5f35","g2":"#172417","p":"2–4 players","t":"skill"},"shuffleboard":{"d":"Choose your lane and power, bump rival pucks, and settle into the highest scoring zone.","c":"#7ee6e1","g1":"#19747e","g2":"#124559","p":"1–4 players","t":"skill"},"mancala":{"d":"Sow stones around the board, earn extra turns and capture from the opposite pit.","c":"#ffb14e","g1":"#b66a2c","g2":"#5b2c15","p":"2 players","t":"board"}};
+let ME=null,DATA=null,quality=localStorage.getItem('arcadeQuality')||'medium';
+const canGL=(()=>{try{const c=document.createElement('canvas');return !!(window.WebGLRenderingContext&&(c.getContext('webgl')||c.getContext('experimental-webgl')))}catch{return false}})();
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,lowEnd=(navigator.deviceMemory&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=2);
+function paintQ(){document.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('on',b.dataset.q===quality));const l=document.getElementById('qLbl');if(l)l.textContent=quality}
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{quality=b.dataset.q;try{localStorage.setItem('arcadeQuality',quality)}catch{}paintQ()});paintQ();
+// ---- 2D view (always available) ----
+function flat(){const g=DATA.games;document.getElementById('liveNote').textContent=g.reduce((s,x)=>s+x.players,0)+' playing now · '+DATA.here+' walking around';
+  document.getElementById('machines').innerHTML=g.map(x=>{const d=DESC[x.id]||{};return `<div class="m2" style="background:linear-gradient(150deg,${d.g1||'#333'},${d.g2||'#111'})"><span class="ic">${x.icon}</span><b>${e(x.name)}</b><small>${e(d.p||'')} · ${x.players?x.players+' playing':'nobody yet'}${x.open?' · '+x.open+' open':''}</small><div class="row"><a class="primary" href="/games/${x.id}.html">Play</a><a class="ghost" href="/games/${x.id}.html?quick=1">⚡ Quick play</a></div></div>`}).join('')}
+// ---- 3D ----
+let T,renderer,scene,camera,clock,me3,yaw=0,pitch=.42,dist=7,keys={},joy={x:0,y:0},avatars=new Map(),machines=[],zones=[],lbTex=null,running=false,near=null,lastSend=0,lastPos='';
+const sendMove=()=>{if(!me3)return;const p=me3.position,k=p.x.toFixed(2)+','+p.z.toFixed(2)+','+me3.rotation.y.toFixed(2);if(k===lastPos||performance.now()-lastSend<100)return;lastPos=k;lastSend=performance.now();H.send({t:'arcade:move',x:p.x,z:p.z,ry:me3.rotation.y})};
+function loadThree(){return new Promise((res,rej)=>{if(window.THREE)return res();const s=document.createElement('script');s.src='/games/vendor/three.min.js';s.onload=res;s.onerror=rej;document.head.append(s)})}
+function textTex(lines,w,h,bg,opts={}){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');if(bg){if(Array.isArray(bg)){const gr=x.createLinearGradient(0,0,w,h);gr.addColorStop(0,bg[0]);gr.addColorStop(1,bg[1]);x.fillStyle=gr}else x.fillStyle=bg;x.fillRect(0,0,w,h)}
+  x.textAlign='center';x.textBaseline='middle';lines.forEach(([t,size,color,y])=>{x.font='800 '+size+'px Inter,system-ui,sans-serif';x.fillStyle=color||'#fff';x.shadowColor='#000a';x.shadowBlur=opts.glow||6;x.fillText(t,w/2,y)});const tx=new T.CanvasTexture(c);tx.anisotropy=2;return tx}
+const hashColor=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return new T.Color().setHSL(((h>>>0)%360)/360,.65,.58)};
+function makeAvatar(name,color,isMe){const g=new T.Group(),mat=new T.MeshStandardMaterial({color,roughness:.5,metalness:.1});
+  const body=new T.Mesh(new T.CylinderGeometry(.42,.5,1.2,quality==='low'?8:16),mat);body.position.y=.9;body.castShadow=quality==='high';g.add(body);
+  const head=new T.Mesh(new T.SphereGeometry(.36,quality==='low'?8:16,quality==='low'?6:12),new T.MeshStandardMaterial({color:0xffe0c2,roughness:.6}));head.position.y=1.78;head.castShadow=quality==='high';g.add(head);
+  const visor=new T.Mesh(new T.BoxGeometry(.5,.14,.1),new T.MeshStandardMaterial({color:0x111122,emissive:color,emissiveIntensity:.6}));visor.position.set(0,1.8,.3);g.add(visor);
+  const tag=new T.Sprite(new T.SpriteMaterial({map:textTex([[name,40,isMe?'#ffd27a':'#fff',32]],320,64,'#0008'),transparent:true,depthWrite:false}));tag.scale.set(2.4,.48,1);tag.position.y=2.5;g.add(tag);g.userData.tag=tag;
+  return g}
+function emoteBubble(av,emo){if(av.userData.bub){av.remove(av.userData.bub)}const s=new T.Sprite(new T.SpriteMaterial({map:textTex([[emo,90,'#fff',64]],128,128,null,{glow:0}),transparent:true,depthWrite:false}));s.scale.set(1.1,1.1,1);s.position.y=3.2;av.add(s);av.userData.bub=s;av.userData.bubAt=performance.now()}
+function machine(g,i,pos,ry){const d=DESC[g.id]||{},grp=new T.Group(),col=new T.Color(d.c||'#f5a524');
+  const body=new T.Mesh(new T.BoxGeometry(1.5,2.4,1.1),new T.MeshStandardMaterial({color:new T.Color(d.g2||'#222').multiplyScalar(.8),roughness:.45,metalness:.25}));body.position.y=1.2;body.castShadow=body.receiveShadow=quality==='high';grp.add(body);
+  const scr=new T.Mesh(new T.PlaneGeometry(1.2,.9),new T.MeshBasicMaterial({map:textTex([[g.icon,110,'#fff',90],[g.name,30,'#fff',190]],256,230,[d.g1||'#444',d.g2||'#111'])}));scr.position.set(0,1.55,.56);grp.add(scr);
+  const mq=new T.Mesh(new T.BoxGeometry(1.5,.36,1.15),new T.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.9}));mq.position.y=2.6;grp.add(mq);
+  const pad=new T.Mesh(new T.BoxGeometry(1.1,.08,.4),new T.MeshStandardMaterial({color:0x111111}));pad.position.set(0,1,.68);pad.rotation.x=-.3;grp.add(pad);
+  grp.position.copy(pos);grp.rotation.y=ry;grp.userData={game:g,scr,mq};scene.add(grp);machines.push(grp)}
+function zone(label,icon,href,pos,color){const m=new T.Mesh(new T.CylinderGeometry(1.6,1.6,.06,32),new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.8,transparent:true,opacity:.75}));m.position.set(pos.x,.04,pos.z);scene.add(m);
+  const s=new T.Sprite(new T.SpriteMaterial({map:textTex([[icon+' '+label,46,'#fff',40]],512,80,'#000a'),transparent:true}));s.scale.set(4.2,.66,1);s.position.set(pos.x,2.6,pos.z);scene.add(s);zones.push({mesh:m,label,icon,href,pos})}
+function leaderboard(){const top=DATA.top||[];const lines=[['🏆 TOP PLAYERS',44,'#ffd27a',46]].concat(top.slice(0,5).map((u,i)=>[(i+1)+'. '+u.name+'  ·  Lv '+u.level,34,'#fff',110+i*52]));const tx=textTex(lines,640,380,['#140f2b','#2a1f55']);if(lbTex){lbTex.map.dispose();lbTex.map=tx;lbTex.needsUpdate=true}return tx}
+async function enter3d(){
+  if(!canGL){H.toast('3D needs WebGL, which this browser does not have. Showing the 2D arcade.');return}
+  const ld=document.createElement('div');ld.id='loading3d';ld.textContent='Loading the arcade…';document.body.append(ld);
+  try{await loadThree()}catch{ld.remove();H.toast('Could not load 3D. Showing the 2D arcade.');return}
+  T=THREE;document.body.classList.add('in3d');['flat','topbar','siteNav'].forEach(id=>document.getElementById(id).hidden=true);['stage','hudTop','emotes','help','joy'].forEach(id=>document.getElementById(id).hidden=false);
+  if('ontouchstart' in window||navigator.maxTouchPoints>0)document.body.classList.add('touch');
+  if(!renderer)build();ld.remove();running=true;clock.getDelta();loop();H.send({t:'arcade:join'});
+  try{localStorage.setItem('arcade3d','1')}catch{}
+}
+function exit3d(){running=false;H.send({t:'arcade:leave'});document.body.classList.remove('in3d');['flat','topbar','siteNav'].forEach(id=>document.getElementById(id).hidden=false);['stage','hudTop','emotes','help','joy','panel','prompt'].forEach(id=>document.getElementById(id).hidden=true);try{localStorage.setItem('arcade3d','0')}catch{}}
+function build(){
+  const stage=document.getElementById('stage'),pr={low:.75,medium:1,high:Math.min(devicePixelRatio||1,2)}[quality];
+  renderer=new T.WebGLRenderer({antialias:quality!=='low',powerPreference:quality==='low'?'low-power':'high-performance'});renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=quality==='high';
+  if(renderer.outputEncoding!==undefined)renderer.outputEncoding=T.sRGBEncoding;stage.append(renderer.domElement);renderer.domElement.tabIndex=0;
+  scene=new T.Scene();scene.background=new T.Color(0x0b0918);scene.fog=new T.Fog(0x0b0918,18,46);
+  camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.1,120);clock=new T.Clock();
+  scene.add(new T.HemisphereLight(0x8a7cff,0x1a1030,.85));const sun=new T.DirectionalLight(0xffffff,.55);sun.position.set(6,14,8);sun.castShadow=quality==='high';if(sun.castShadow){sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18})}scene.add(sun);
+  if(quality!=='low')[[0xff2fd6,-10,-8],[0x27e1ff,10,-8],[0xffb347,0,6]].forEach(([c,x,z])=>{const l=new T.PointLight(c,.9,22);l.position.set(x,5,z);scene.add(l)});
+  // Floor with a neon grid, walls and a ceiling glow.
+  const fc=document.createElement('canvas');fc.width=fc.height=256;const fx=fc.getContext('2d');fx.fillStyle='#16112c';fx.fillRect(0,0,256,256);fx.strokeStyle='#3a2a7a';fx.lineWidth=4;fx.strokeRect(0,0,256,256);fx.strokeStyle='#ff2fd633';fx.lineWidth=2;fx.strokeRect(10,10,236,236);
+  const ft=new T.CanvasTexture(fc);ft.wrapS=ft.wrapT=T.RepeatWrapping;ft.repeat.set(16,16);
+  const floor=new T.Mesh(new T.PlaneGeometry(34,34),new T.MeshStandardMaterial({map:ft,roughness:.8}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=quality==='high';scene.add(floor);
+  const wallM=new T.MeshStandardMaterial({color:0x1d1640,roughness:.9});[[0,3,-17,34,6,.4],[0,3,17,34,6,.4],[-17,3,0,.4,6,34],[17,3,0,.4,6,34]].forEach(([x,y,z,w,h,d])=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),wallM);m.position.set(x,y,z);scene.add(m)});
+  const strip=(x,z,w,d,c)=>{const m=new T.Mesh(new T.BoxGeometry(w,.12,d),new T.MeshBasicMaterial({color:c}));m.position.set(x,5.8,z);scene.add(m)};strip(0,-16.7,34,.2,0xff2fd6);strip(-16.7,0,.2,34,0x27e1ff);strip(16.7,0,.2,34,0x27e1ff);
+  // Machines in a U: left wall, back wall, right wall.
+  const g=DATA.games;g.forEach((x,i)=>{let pos,ry;if(i<8){pos=new T.Vector3(-15,0,-12+i*3.2);ry=Math.PI/2}else if(i<16){pos=new T.Vector3(-11.2+(i-8)*3.2,0,-15);ry=0}else{pos=new T.Vector3(15,0,-12+(i-16)*3.2);ry=-Math.PI/2}machine(x,i,pos,ry)});
+  // Leaderboard wall above the back row and a featured pedestal in the middle.
+  lbTex=new T.MeshBasicMaterial({map:leaderboard()});const lb=new T.Mesh(new T.PlaneGeometry(9,5.3),lbTex);lb.position.set(0,7.6,-16.7);scene.add(lb);lb.scale.set(.8,.8,1);lb.position.y=4.6;
+  const feat=g.slice().sort((a,b)=>b.players-a.players)[0]||g[0];const ped=new T.Mesh(new T.CylinderGeometry(1.4,1.7,.8,24),new T.MeshStandardMaterial({color:0x2a1f55,emissive:0x5a2aa0,emissiveIntensity:.4}));ped.position.set(0,.4,-6);scene.add(ped);
+  const fs=new T.Sprite(new T.SpriteMaterial({map:textTex([[feat.icon,120,'#fff',90],['FEATURED: '+feat.name,30,'#ffd27a',200]],560,240,null),transparent:true}));fs.scale.set(5.6,2.4,1);fs.position.set(0,2.4,-6);scene.add(fs);scene.userData.feat={sprite:fs,game:feat};
+  // The pedestal is solid and counts as the featured game's machine (a plain marker, not a scene object).
+  machines.push({position:new T.Vector3(0,0,-6),userData:{game:feat,featured:true}});
+  // Zones: tournaments, ranked, shop, clans, party.
+  zone('Tournaments','🏆','/hub.html#tournaments',{x:-8,z:6},0xffb347);zone('Ranked','⚔️','/hub.html#ranked',{x:8,z:6},0xff4f6b);zone('Shop','🛒','/shop.html',{x:-12,z:12},0x2fb36b);zone('Clan hall','🛡️','/hub.html#clans',{x:12,z:12},0x7c5cff);zone('Party lounge','🎉','/hub.html#party',{x:0,z:14.6},0x27e1ff);
+  me3=makeAvatar(ME.name,hashColor(ME.id),true);me3.position.set(0,reduced?0:8,8.5);me3.rotation.y=Math.PI;scene.add(me3);me3.userData.landing=!reduced;
+  // Controls
+  addEventListener('keydown',ev=>{if(!running||ev.target.tagName==='INPUT')return;keys[ev.key.toLowerCase()]=true;if(ev.key==='e'||ev.key==='E'||ev.key==='Enter')interact();const n=+ev.key;if(n>=1&&n<=8)emote(EMOTES[n-1]);if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(ev.key.toLowerCase()))ev.preventDefault()});
+  addEventListener('keyup',ev=>keys[ev.key.toLowerCase()]=false);
+  let drag=null;const cv=renderer.domElement;
+  cv.addEventListener('pointerdown',ev=>{drag={x:ev.clientX,y:ev.clientY,moved:0,id:ev.pointerId};cv.setPointerCapture(ev.pointerId)});
+  cv.addEventListener('pointermove',ev=>{if(!drag||drag.id!==ev.pointerId)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.006;pitch=Math.max(.12,Math.min(1.1,pitch+dy*.004));drag.x=ev.clientX;drag.y=ev.clientY});
+  cv.addEventListener('pointerup',ev=>{if(drag&&drag.moved<8)clickPick(ev);drag=null});
+  cv.addEventListener('wheel',ev=>{dist=Math.max(4,Math.min(12,dist+ev.deltaY*.01));ev.preventDefault()},{passive:false});
+  const jb=document.getElementById('joy'),ji=jb.querySelector('i');let jid=null;const jm=ev=>{const r=jb.getBoundingClientRect(),x=(ev.clientX-r.left-60)/50,y=(ev.clientY-r.top-60)/50,l=Math.min(1,Math.hypot(x,y))||0,a=Math.atan2(y,x);joy={x:Math.cos(a)*l,y:Math.sin(a)*l};ji.style.transform=`translate(${joy.x*35}px,${joy.y*35}px)`};
+  jb.addEventListener('pointerdown',ev=>{jid=ev.pointerId;jb.setPointerCapture(jid);jm(ev)});jb.addEventListener('pointermove',ev=>{if(ev.pointerId===jid)jm(ev)});jb.addEventListener('pointerup',()=>{jid=null;joy={x:0,y:0};ji.style.transform=''});
+  addEventListener('resize',()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running){clock.getDelta();loop()}});
+}
+const EMOTES=['👋','😂','🔥','🎉','💃','😎','❤️','👏'];
+function emote(x){if(!me3)return;emoteBubble(me3,x);H.send({t:'arcade:emote',e:x});try{SFX.play('pop')}catch{}}
+function clickPick(ev){const r=renderer.domElement.getBoundingClientRect(),m=new T.Vector2((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1),rc=new T.Raycaster();rc.setFromCamera(m,camera);
+  const hits=rc.intersectObjects(machines.filter(x=>!x.userData.featured).flatMap(x=>x.children),false);if(hits.length){const grp=hits[0].object.parent;openPanel(grp.userData.game);return}
+  const zh=rc.intersectObjects(zones.map(z=>z.mesh));if(zh.length){const z=zones.find(z=>z.mesh===zh[0].object);location.href=z.href}}
+function openPanel(g){const d=DESC[g.id]||{},p=document.getElementById('panel');try{SFX.play('tick')}catch{}
+  p.innerHTML=`<div class="art" style="background:linear-gradient(140deg,${d.g1},${d.g2})">${g.icon}<b style="font-size:1.1rem">${e(g.name)}</b></div><p style="margin:0 0 8px">${e(d.d||'')}</p><small class="muted">${e(d.p||'')} · ${g.players?g.players+' playing now':'nobody playing yet'}${g.open?' · '+g.open+' open room'+(g.open>1?'s':''):''}</small>
+   <div class="row" style="margin-top:12px"><a class="primary" href="/games/${g.id}.html">▶ Play</a><a class="secondary" href="/games/${g.id}.html?quick=1">⚡ Quick play</a><a class="ghost" href="/hub.html#party">🎉 With party</a><button class="ghost" id="pnX" aria-label="Close">✕</button></div>`;
+  p.hidden=false;document.getElementById('pnX').onclick=()=>p.hidden=true}
+function interact(){if(!near)return;if(near.href)location.href=near.href;else openPanel(near)}
+function loop(){if(!running||document.hidden)return;requestAnimationFrame(loop);const dt=Math.min(.05,clock.getDelta()),t=performance.now();
+  // Move relative to the camera.
+  let fx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x,fz=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+joy.y;const l=Math.hypot(fx,fz);
+  if(me3.userData.landing){me3.position.y=Math.max(0,me3.position.y-dt*14);if(me3.position.y===0)me3.userData.landing=false}
+  if(l>.05){fx/=Math.max(1,l);fz/=Math.max(1,l);const sp=(keys.shift?7:4.5)*dt,sx=Math.cos(yaw)*fx+Math.sin(yaw)*fz,sz=-Math.sin(yaw)*fx+Math.cos(yaw)*fz;let nx=me3.position.x+sx*sp,nz=me3.position.z+sz*sp;
+    nx=Math.max(-16,Math.min(16,nx));nz=Math.max(-16,Math.min(16,nz));for(const m of machines){const dx=nx-m.position.x,dz=nz-m.position.z,dd=Math.hypot(dx,dz),rr=m.userData.featured?2.1:1.25;if(dd<rr&&dd>0){nx=m.position.x+dx/dd*rr;nz=m.position.z+dz/dd*rr}}
+    me3.position.x=nx;me3.position.z=nz;me3.rotation.y=Math.atan2(sx,sz);me3.children[0].position.y=.9+Math.abs(Math.sin(t/110))*.08*(reduced?0:1)}
+  // Camera follows from behind.
+  const cp=me3.position;camera.position.set(cp.x+Math.sin(yaw)*dist*Math.cos(pitch),1.6+dist*Math.sin(pitch),cp.z+Math.cos(yaw)*dist*Math.cos(pitch));camera.lookAt(cp.x,1.4,cp.z);
+  // Nearest machine or zone to interact with.
+  near=null;let best=2.8;for(const m of machines){const dd=Math.hypot(cp.x-m.position.x,cp.z-m.position.z);if(dd<best){best=dd;near=m.userData.game}if(!reduced&&m.userData.mq)m.userData.mq.material.emissiveIntensity=.7+.3*Math.sin(t/300+m.position.x)}
+  for(const z of zones){if(Math.hypot(cp.x-z.pos.x,cp.z-z.pos.z)<1.7)near={href:z.href,name:z.icon+' '+z.label}}
+  const pr=document.getElementById('prompt');if(near){pr.hidden=false;pr.textContent=(document.body.classList.contains('touch')?'Tap here: ':'Press E: ')+(near.href?near.name:near.icon+' '+near.name);pr.onclick=interact}else pr.hidden=true;
+  if(scene.userData.feat&&!reduced)scene.userData.feat.sprite.position.y=2.4+Math.sin(t/600)*.15;
+  // Other players glide toward their latest position; far name tags are hidden.
+  for(const a of avatars.values()){const g=a.g,k=Math.min(1,dt*10);g.position.x+=(a.x-g.position.x)*k;g.position.z+=(a.z-g.position.z)*k;g.rotation.y+=(a.ry-g.rotation.y)*k;g.userData.tag.visible=Math.hypot(g.position.x-cp.x,g.position.z-cp.z)<18;if(g.userData.bub&&t-g.userData.bubAt>3000){g.remove(g.userData.bub);g.userData.bub=null}}
+  if(me3.userData.bub&&t-me3.userData.bubAt>3000){me3.remove(me3.userData.bub);me3.userData.bub=null}
+  sendMove();renderer.render(scene,camera)}
+addEventListener('hub:arcade:presence',ev=>{if(!scene)return;const list=ev.detail.list,seen=new Set();document.getElementById('hereChip').textContent='👥 '+list.length+' here · '+ev.detail.online+' online';
+  for(const p of list){if(p.id===ME.id)continue;seen.add(p.id);let a=avatars.get(p.id);if(!a){if(avatars.size>=40)continue;const g=makeAvatar(p.n,hashColor(p.id),false);g.position.set(p.x,0,p.z);scene.add(g);a={g};avatars.set(p.id,a)}a.x=p.x;a.z=p.z;a.ry=p.ry;if(p.e&&a.lastE!==p.e+Math.floor(Date.now()/3000)){a.lastE=p.e+Math.floor(Date.now()/3000);emoteBubble(a.g,p.e)}if(!p.e)a.lastE=null}
+  for(const[id,a]of avatars)if(!seen.has(id)){scene.remove(a.g);avatars.delete(id)}});
+addEventListener('hub:arcade:full',()=>H.toast('The arcade is full right now; you can still look around.'));
+addEventListener('hub:open',()=>{if(running)H.send({t:'arcade:join'})});
+document.getElementById('enter3d').onclick=enter3d;document.getElementById('exit3d').onclick=exit3d;
+document.getElementById('qBtn').onclick=()=>{const o=['low','medium','high'];quality=o[(o.indexOf(quality)+1)%3];try{localStorage.setItem('arcadeQuality',quality)}catch{}H.toast('Graphics: '+quality+'. Reloading the 3D view…');setTimeout(()=>location.reload(),600)};
+document.getElementById('musBtn').onclick=()=>{try{GameMusic.playing?GameMusic.stop():GameMusic.start('arcade')}catch{}};
+document.getElementById('emotes').innerHTML=EMOTES.map((x,i)=>`<button class="nosfx" data-em="${i}" aria-label="Emote ${x}">${x}</button>`).join('');document.querySelectorAll('[data-em]').forEach(b=>b.onclick=()=>emote(EMOTES[+b.dataset.em]));
+(async()=>{const r=await H.load();if(r.login){location.href='/?next=/arcade.html';return}ME=r.user;H.paintCoins();document.getElementById('siteNav').innerHTML=H.navHTML('arcade');H.mobileNav('arcade');
+  DATA=await H.api('/api/arcade');if(DATA.error){document.getElementById('flat').innerHTML='<div class="card2"><h2>Arcade World is closed right now</h2><p class="muted">'+e(DATA.error)+'</p><a class="primary" href="/">Back</a></div>';return}
+  flat();H.connect();setInterval(async()=>{if(document.hidden)return;const d=await H.api('/api/arcade');if(!d.error){DATA=d;if(!running)flat();else if(lbTex)leaderboard()}},60000);
+  const note=document.getElementById('glNote');note.textContent=!canGL?'Your browser has no WebGL, so the arcade shows in 2D.':reduced?'Reduced motion is on: animations are calmer in 3D.':lowEnd?'Tip: Low graphics suit this device best.':'';
+  if(lowEnd&&!localStorage.getItem('arcadeQuality')){quality='low';paintQ()}
+  let pref=null;try{pref=localStorage.getItem('arcade3d')}catch{}
+  // 3D opens by itself only for people who chose it before, on capable devices.
+  if(canGL&&pref==='1'&&!lowEnd)enter3d()})();
+</script></body></html>
