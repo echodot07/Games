@@ -7,6 +7,8 @@ const Net = (() => {
   let ws = null, me = null, room = null, cfg = null, inGame = false, pendingStart = null, syncTimer = null, lastSync = 0, retry = 0;
   const lobbyOpts = { bots: 0 };
   let code = (new URLSearchParams(location.search).get('room') || '').toUpperCase() || null;
+  // ?watch=1: admins join any room as a spectator (the server checks they are an admin).
+  const watch = new URLSearchParams(location.search).has('watch');
   let quick = new URLSearchParams(location.search).has('quick'), resultArmed = true, confirmArmed = true, roundNo = 0, friendList = [], autoStartT = null;
   // Shared site client (reward toasts, party / match popups). Loaded on demand so game pages need no extra tag.
   if (typeof Hub === 'undefined') { const s = document.createElement('script'); s.src = '/hub.js'; document.head.append(s) }
@@ -41,7 +43,7 @@ const Net = (() => {
 
   function connect() {
     ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-    ws.onopen = () => { retry = 0; status(''); if (code) send({ t: 'join', code, game: cfg.game }); else if (quick) { overlay('Finding a game…'); send({ t: 'quick', game: cfg.game }) } else showLobby() };
+    ws.onopen = () => { retry = 0; status(''); if (code) send({ t: 'join', code, game: cfg.game, watch: watch || undefined }); else if (quick) { overlay('Finding a game…'); send({ t: 'quick', game: cfg.game }) } else showLobby() };
     ws.onmessage = e => { let m; try { m = JSON.parse(e.data) } catch { return } handle(m) };
     ws.onclose = () => { status('Connection lost. Reconnecting…'); setTimeout(connect, Math.min(8000, 600 * 2 ** retry++)) };
   }
@@ -82,7 +84,7 @@ const Net = (() => {
     if (m.t === 'matchEnd') { matchEnd(m); return }
     if (m.t === 'reward:earned' && !m.farm && m.winCoins) { if (me) me.coins = m.wallet; coinChip() }
     if (hub(m)) return;
-    if (m.t === 'coins') { if (me) me.coins = m.coins; coinChip(); toast(m.why === 'purchase' ? '🪙 ' + m.n + ' coins added. Thanks!' : '🪙 +' + m.n + ' coin' + (m.n > 1 ? 's' : '') + ' for the win!'); if (typeof SFX !== 'undefined') setTimeout(() => SFX.play('coin'), 400); return }
+    if (m.t === 'coins') { if (me) me.coins = m.coins; coinChip(); toast(m.why === 'purchase' ? '🪙 ' + m.n + ' coins added. Thanks!' : m.why === 'admin' ? '🪙 ' + (m.n > 0 ? '+' : '') + m.n + ' coins' : '🪙 +' + m.n + ' coin' + (m.n > 1 ? 's' : '') + ' for the win!'); if (typeof SFX !== 'undefined') setTimeout(() => SFX.play('coin'), 400); return }
     if (m.t === 'react') { floatReact(m); return }
     if (m.t === 'redirect') { location.href = '/games/' + m.game + '.html?room=' + m.code; return }
     if (m.t === 'error') {

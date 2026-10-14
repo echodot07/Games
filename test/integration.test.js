@@ -7,7 +7,7 @@ const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'arcade-it-'));
 let proc;
 
 test.before(async () => {
-  proc = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: DATA, DEV_LOGIN: '1', ADMIN_IDS: 'dev-admin', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: WH, BASE_URL: BASE }), stdio: ['ignore', 'pipe', 'pipe'] });
+  proc = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: DATA, DEV_LOGIN: '1', ADMIN_IDS: 'dev-admin', ANTICHEAT_MIN_SCALE: '0', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: WH, BASE_URL: BASE }), stdio: ['ignore', 'pipe', 'pipe'] });
   proc.stderr.on('data', d => process.stderr.write('[server] ' + d));
   for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/healthz')).ok) return } catch { } await new Promise(r => setTimeout(r, 100)) }
   throw new Error('server did not start');
@@ -25,9 +25,9 @@ async function login(name) {
   return u;
 }
 // A socket that remembers every message so tests can wait for one.
-function connect(u) {
+function connect(u, headers) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(BASE.replace('http', 'ws') + '/ws', { headers: { cookie: u.cookie } }), seen = [], waiters = [];
+    const ws = new WebSocket(BASE.replace('http', 'ws') + '/ws', { headers: Object.assign({ cookie: u.cookie }, headers) }), seen = [], waiters = [];
     ws.on('message', d => { const m = JSON.parse(d); seen.push(m); for (const w of waiters.slice()) if (w.test(m)) { waiters.splice(waiters.indexOf(w), 1); w.resolve(m) } });
     ws.send2 = m => ws.send(JSON.stringify(m));
     ws.wait = (test, ms = 6000) => { const f = typeof test === 'string' ? m => m.t === test : test; const hit = seen.find(f); if (hit) { seen.splice(seen.indexOf(hit), 1); return Promise.resolve(hit) } return new Promise((res, rej) => { const w = { test: f, resolve: m => { seen.splice(seen.indexOf(m), 1); clearTimeout(w.timer); res(m) } }; w.timer = setTimeout(() => { waiters.splice(waiters.indexOf(w), 1); rej(new Error('timeout waiting for ' + (typeof test === 'string' ? test : 'message'))) }, ms); waiters.push(w) }) };
@@ -43,7 +43,8 @@ async function playGame(host, guest, hs, gs, game, winner, guestSays) {
   hs.send2({ t: 'start' }); await gs.wait(m => m.t === 'room' && m.room.code === room.code && m.room.started);
   return finish(room.code, host, guest, hs, gs, winner, guestSays);
 }
-async function finish(code, host, guest, hs, gs, winner, guestSays, round = '1:1') {
+async function finish(code, host, guest, hs, gs, winner, guestSays, round = '1:1', idle) {
+  if (!idle) { gs.send2({ t: 'action', a: { a: 'move' } }); await sleep(30) } // the guest plays a move, as in a real game
   hs.send2({ t: 'state', full: { phase: 'over', players: [{ uid: host.id }, { uid: guest.id }] }, views: null });
   hs.send2({ t: 'result', round, players: [host.id, guest.id], winners: [winner.id] });
   gs.send2({ t: 'confirm', winners: [(guestSays || winner).id] });
@@ -128,6 +129,8 @@ test('ranked: matchmaking, no boosts, a verified result changes ratings', async 
   const cs = await connect(C); cs.send2({ t: 'join', code: room.code, game: 'chess' });
   const seen = await cs.wait(m => m.t === 'room'); assert.ok(seen.room.members.find(m => m.id === C.id).spectator);
   hostWs.send2({ t: 'start' }); const st = await guestWs.wait(m => m.t === 'room' && m.room.code === room.code && m.room.started); assert.deepEqual(st.room.boosts, {});
+  // The spectator's moves never reach the host.
+  cs.send2({ t: 'action', a: { a: 'move' } }); await sleep(150); assert.ok(!hostWs.seen.some(m => m.t === 'action' && m.uid === C.id));
   await finish(room.code, host, guest, hostWs, guestWs, host);
   const up = await hostWs.wait('ranked:updated'), down = await guestWs.wait('ranked:updated');
   assert.ok(up.delta > 0 && down.delta < 0); assert.equal(up.profile.games, 1);
@@ -238,9 +241,123 @@ test('graceful restart keeps balances, ratings and progress', async () => {
   const me = (await A.get('/api/me')).user, prof = await A.get('/api/ranked/profile'), ch = await A.get('/api/challenges');
   as.close(); bs.close();
   proc.kill('SIGTERM'); await new Promise(r => proc.once('exit', r));
-  proc = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: DATA, DEV_LOGIN: '1', ADMIN_IDS: 'dev-admin', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: WH, BASE_URL: BASE }), stdio: 'ignore' });
+  proc = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: DATA, DEV_LOGIN: '1', ADMIN_IDS: 'dev-admin', ANTICHEAT_MIN_SCALE: '0', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: WH, BASE_URL: BASE }), stdio: 'ignore' });
   for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/healthz')).ok) break } catch { } await sleep(100) }
   assert.equal((await A.get('/api/me')).user.coins, me.coins);
   assert.deepEqual((await A.get('/api/ranked/profile')).games, prof.games);
   assert.deepEqual((await A.get('/api/challenges')).daily, ch.daily);
+});
+test('admin player editor: lists players and sets coins, level, stats, items and ranked', async () => {
+  assert.match((await A.get('/api/admin/users')).error, /Admins only/);
+  const list = await ADM.get('/api/admin/users?sort=coins'); assert.ok(list.total >= 3 && list.list.some(p => p.user.id === C.id));
+  assert.match((await ADM.post('/api/admin/user/' + C.id + '/edit', { coins: 5 })).error, /reason/);
+  assert.match((await ADM.post('/api/admin/user/' + C.id + '/edit', { coins: -1, reason: 'test' })).error, /coins/);
+  const r = await ADM.post('/api/admin/user/' + C.id + '/edit', { reason: 'test edit', coins: 999999999, level: 20, trophies: 300, seasonLevel: 12, seasonPremium: true, played: { chess: 40 }, won: { chess: 25 }, mastery: { chess: 10 }, grant: ['name_ice'], ranked: { chess: { r: 2100, wins: 30, losses: 5, games: 35 } }, boosts: { b_yz_roll: 3 } });
+  assert.ok(r.ok, r.error);
+  const f = await ADM.get('/api/admin/user/' + C.id + '/full');
+  assert.equal(f.wallet.coins, 999999999); assert.equal(f.career.level, 20); assert.equal(f.career.trophies, 300);
+  assert.equal(f.season.level, 12); assert.equal(f.season.premium, true); assert.equal(f.career.played.chess, 40); assert.equal(f.career.won.chess, 25); assert.equal(f.career.mastery.chess, 10);
+  assert.ok(f.wallet.owned.includes('name_ice')); assert.equal(f.wallet.boosts.b_yz_roll, 3);
+  assert.equal(f.ranked.find(g => g.game === 'chess').r, 2100);
+  assert.equal((await C.get('/api/me')).user.coins, 999999999);
+  const down = await ADM.post('/api/admin/user/' + C.id + '/edit', { reason: 'test edit', coins: 10, revoke: ['name_ice'] }); assert.ok(down.ok);
+  const f2 = await ADM.get('/api/admin/user/' + C.id + '/full'); assert.equal(f2.wallet.coins, 10); assert.ok(!f2.wallet.owned.includes('name_ice'));
+  const audit = await ADM.get('/api/admin/audit'); assert.ok(audit.list.some(a => a.action === 'edit-player'));
+  const led = await ADM.get('/api/admin/ledger?uid=' + C.id); assert.ok(led.list.some(e => e.kind === 'admin' && e.delta > 0));
+});
+test('the admin page is a 404 for everyone except admins, however the path is written', async () => {
+  const raw = (p, cookie) => new Promise((res, rej) => { const u = new URL(BASE); require('http').get({ host: u.hostname, port: u.port, path: p, headers: cookie ? { cookie } : {} }, r => { let b = ''; r.on('data', d => b += d); r.on('end', () => res({ status: r.statusCode, body: b })) }).on('error', rej) });
+  const paths = ['/admin.html', '/admin', '/ADMIN.HTML', '/adm%69n.html', '/./admin.html', '//admin.html', '/x/../admin.html', '/admin.html/'];
+  for (const p of paths) for (const cookie of [null, A.cookie]) { const r = await raw(p, cookie); assert.notEqual(r.status, 200, p + ' served to ' + (cookie ? 'a player' : 'a guest')); assert.ok(!/Arcade Admin/.test(r.body), p) }
+  const ok = await raw('/admin.html', ADM.cookie); assert.equal(ok.status, 200); assert.match(ok.body, /Arcade Admin/);
+});
+test('anti-cheat: an idle opponent is flagged, held players earn nothing, admins review and clear', async () => {
+  const xs = await connect(A), ys = await connect(B);
+  assert.match((await A.get('/api/admin/trust')).error, /Admins only/);
+  // Alice hosts and wins Connect 4 while Bob never moves: flagged, and Alice gets a strike.
+  const code = (await (async () => { xs.clear(); ys.clear(); xs.send2({ t: 'create', game: 'connect4' }); return (await xs.wait(m => m.t === 'room' && m.room.host === A.id && !m.room.started && m.room.members.length === 1)).room.code })());
+  ys.send2({ t: 'join', code, game: 'connect4' }); await ys.wait(m => m.t === 'room' && m.room.code === code && m.room.members.length === 2);
+  xs.send2({ t: 'start' }); await ys.wait(m => m.t === 'room' && m.room.code === code && m.room.started);
+  await finish(code, A, B, xs, ys, A, null, '1:1', true); await sleep(400);
+  const flags = await ADM.get('/api/admin/flags');
+  assert.ok(flags.list.some(f => f.kind === 'no-opponent-moves' && f.room === code));
+  let trust = await ADM.get('/api/admin/trust'); assert.ok(trust.list.some(t => t.user.id === A.id && t.score >= 1));
+  // An admin holds Bob: no ranked, and wins pay nothing.
+  assert.ok((await ADM.post('/api/admin/trust/' + B.id, { action: 'hold' })).trust.held);
+  assert.match((await B.post('/api/ranked/queue', { game: 'chess' })).error, /paused/);
+  const before = (await B.get('/api/me')).user.coins;
+  await playGame(A, B, xs, ys, 'dots-boxes', B);
+  const held = await ys.wait(m => m.t === 'reward:earned' && m.held); assert.match(held.msg, /paused/);
+  assert.equal((await B.get('/api/me')).user.coins, before);
+  // Cleared: everything works again, and the strikes are forgiven.
+  const cl = await ADM.post('/api/admin/trust/' + B.id, { action: 'clear' }); assert.equal(cl.trust.held, false); assert.equal(cl.trust.score, 0);
+  assert.ok((await B.post('/api/ranked/queue', { game: 'chess' })).ok); await B.del('/api/ranked/queue');
+  const audit = await ADM.get('/api/admin/audit'); assert.ok(audit.list.some(a => a.action === 'trust-hold') && audit.list.some(a => a.action === 'trust-clear'));
+  xs.close(); ys.close();
+});
+test('anti-cheat: a ranked match between two players on the same network is not rated', async () => {
+  const net = { 'x-forwarded-for': '203.0.113.50' }, xs = await connect(A, net), ys = await connect(B, net);
+  await A.post('/api/ranked/queue', { game: 'checkers' }); await B.post('/api/ranked/queue', { game: 'checkers' });
+  const f = await xs.wait('matchmaking:found', 8000); await ys.wait('matchmaking:found', 8000);
+  xs.send2({ t: 'join', code: f.code, game: 'checkers' }); ys.send2({ t: 'join', code: f.code, game: 'checkers' });
+  const room = (await xs.wait(m => m.t === 'room' && m.room.code === f.code && m.room.members.filter(x => x.online).length === 2)).room;
+  const hostWs = room.host === A.id ? xs : ys, guestWs = hostWs === xs ? ys : xs, host = room.host === A.id ? A : B, guest = host === A ? B : A;
+  hostWs.send2({ t: 'start' }); await guestWs.wait(m => m.t === 'room' && m.room.code === room.code && m.room.started);
+  await finish(room.code, host, guest, hostWs, guestWs, host);
+  const up = await hostWs.wait('ranked:updated'); assert.equal(up.void, true); assert.match(up.msg, /same network/);
+  assert.equal(((await host.get('/api/ranked/profile')).games.find(g => g.game === 'checkers') || {}).games || 0, 0);
+  // The flag never contains an address or a hash of one.
+  const fl = (await ADM.get('/api/admin/flags')).list.find(x => x.kind === 'same-network'); assert.ok(fl); assert.ok(!JSON.stringify(fl).includes('203.0.113'));
+  xs.close(); ys.close();
+});
+test('admin live view and watching: admins join any room as a watcher who never takes a seat', async () => {
+  const E = await login('Evan'), xs = await connect(A), ys = await connect(B), zs = await connect(ADM), cs = await connect(E);
+  assert.match((await A.get('/api/admin/live')).error, /Admins only/);
+  xs.clear(); xs.send2({ t: 'create', game: 'uno', friendsOnly: true });
+  const room = (await xs.wait(m => m.t === 'room' && m.room.host === A.id && m.room.members.length === 1)).room;
+  xs.send2({ t: 'settings', maxPlayers: 2 }); await sleep(100);
+  const live = await ADM.get('/api/admin/live'); assert.ok(live.online.some(o => o.user.id === A.id)); assert.ok(live.rooms.some(r => r.code === room.code));
+  // A non-admin asking to watch gets the normal rules (this room is friends-only).
+  cs.send2({ t: 'join', code: room.code, game: 'uno', watch: true }); assert.equal((await cs.wait('error')).code, 'friends-only');
+  zs.send2({ t: 'join', code: room.code, game: 'uno', watch: true });
+  const seen = (await xs.wait(m => m.t === 'room' && m.room.code === room.code && m.room.members.some(x => x.id === ADM.id))).room;
+  const w = seen.members.find(x => x.id === ADM.id); assert.ok(w.spectator && w.watchOnly);
+  // The watcher doesn't use up a seat: a friend can still take the second spot.
+  await A.post('/api/friends/add', { code: (await B.get('/api/friends')).code }); await B.post('/api/friends/accept', { id: A.id });
+  ys.send2({ t: 'join', code: room.code, game: 'uno' }); await ys.wait(m => m.t === 'room' && m.room.code === room.code && m.room.members.some(x => x.id === B.id));
+  // Back to the lobby: the watcher stays a watcher.
+  xs.send2({ t: 'start' }); await sleep(100); xs.clear(); xs.send2({ t: 'lobby' });
+  const after = (await xs.wait(m => m.t === 'room' && m.room.code === room.code && !m.room.started)).room; assert.ok(after.members.find(x => x.id === ADM.id).spectator);
+  for (const s of [xs, ys, zs, cs]) s.close();
+});
+test('announcements: links stay on this site; everyone online sees them at once', async () => {
+  const xs = await connect(A);
+  for (const link of ['https://evil.example', '//evil.example', 'javascript:alert(1)', '/ok"><script>'])
+    assert.match((await ADM.post('/api/admin/announcements', { text: 'Hello there', link })).error, /Links must/, link);
+  assert.match((await A.post('/api/admin/announcements', { text: 'Hello there' })).error, /Admins only/);
+  const r = await ADM.post('/api/admin/announcements', { text: 'Tournament at 8 pm!', kind: 'event', hours: 2, link: '/hub.html#tournaments' }); assert.ok(r.ok, r.error);
+  const got = await xs.wait(m => m.t === 'announce' && m.list.some(a => a.id === r.announcement.id)); assert.equal(got.list[0].link, '/hub.html#tournaments');
+  assert.ok((await B.get('/api/announcements')).list.some(a => a.text === 'Tournament at 8 pm!'));
+  // A socket that connects later gets it on connect.
+  const ys = await connect(B); assert.ok((await ys.wait(m => m.t === 'announce')).list.some(a => a.id === r.announcement.id));
+  assert.ok((await ADM.del('/api/admin/announcements/' + r.announcement.id)).ok);
+  assert.ok(await xs.wait(m => m.t === 'announce' && !m.list.some(a => a.id === r.announcement.id)));
+  xs.close(); ys.close();
+});
+test('bulk gifts: once per request; online players see it now, offline players on their next visit', async () => {
+  const D = await login('Dana'); // has an account, not connected
+  const xs = await connect(A);
+  const pre = await ADM.get('/api/admin/gift-all'); assert.ok(pre.counts.all >= 4 && pre.counts.online >= 1);
+  assert.match((await ADM.post('/api/admin/gift-all', { key: 'gift-test-1', audience: 'all', coins: 50 })).error, /reason/);
+  const before = { a: (await A.get('/api/me')).user.coins, d: (await D.get('/api/me')).user.coins };
+  const body = { key: 'gift-test-1', audience: 'all', coins: 50, item: 'name_ice', message: 'Thanks for testing', reason: 'test event' };
+  const [g1, g2] = await Promise.all([ADM.post('/api/admin/gift-all', body), ADM.post('/api/admin/gift-all', body)]);
+  assert.ok(g1.ok && g2.ok); assert.equal([g1, g2].filter(g => g.dup).length, 1);
+  assert.equal((await A.get('/api/me')).user.coins, before.a + 50); assert.equal((await D.get('/api/me')).user.coins, before.d + 50);
+  const live = await xs.wait('gift:admin'); assert.equal(live.coins, 50); assert.equal(live.item.id, 'name_ice'); assert.equal(live.message, 'Thanks for testing');
+  const ds = await connect(D); const later = await ds.wait('gift:admin'); assert.equal(later.coins, 50);
+  assert.ok((await D.get('/api/shop/inventory')).owned.some(i => i.id === 'name_ice'));
+  const audit = await ADM.get('/api/admin/audit'); assert.ok(audit.list.some(a => a.action === 'gift-all'));
+  assert.match((await ADM.post('/api/admin/alerts/test', {})).error, /not set up/);
+  xs.close(); ds.close();
 });

@@ -9,6 +9,8 @@ const express = require('express');
 const { WebSocketServer } = require('ws');
 const Career = require('./lib/career');
 const Wallet = require('./lib/wallet');
+const AntiCheat = require('./lib/anticheat');
+const Alerts = require('./lib/alerts');
 const Preferences = require('./lib/preferences');
 const Store = require('./lib/store');
 const Platform = require('./lib/platform');
@@ -117,6 +119,7 @@ app.set('trust proxy', 'loopback');
 // Basic hardening for every response.
 app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' });
+  if (BASE_URL.startsWith('https')) res.set('Strict-Transport-Security', 'max-age=15552000');
   next();
 });
 // Cross-site request protection: requests that change something must come from this site.
@@ -158,7 +161,7 @@ app.use(express.json({ limit: '16kb' }));
 app.get('/auth/discord', (req, res) => {
   if (!CLIENT_ID || !CLIENT_SECRET) return res.status(500).send('Discord login is not configured yet. Set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET in .env (see README.md).');
   const state = crypto.randomBytes(16).toString('hex');
-  res.cookie('oauth_state', state + '|' + safeNext(req.query.next), { httpOnly: true, sameSite: 'lax', maxAge: 10 * 60e3 });
+  res.cookie('oauth_state', state + '|' + safeNext(req.query.next), { httpOnly: true, sameSite: 'lax', secure: BASE_URL.startsWith('https'), maxAge: 10 * 60e3 });
   const url = new URL('https://discord.com/oauth2/authorize');
   url.search = new URLSearchParams({ client_id: CLIENT_ID, response_type: 'code', redirect_uri: REDIRECT_URI, scope: 'identify', state });
   res.redirect(url.toString());
@@ -442,7 +445,7 @@ const rooms = new Map();
 // Rooms (members, settings, chat and the latest game state) are saved to disk so a restart or deploy
 // doesn't end games: players reconnect, or reload the page, and carry on where they left off.
 const ROOMS_FILE = path.join(DATA_DIR, '.rooms.json');
-const SAVED_FIELDS = ['code', 'game', 'host', 'friendsOnly', 'private', 'maxPlayers', 'members', 'started', 'state', 'views', 'chat', 'gameNo', 'reportedKeys', 'boosts', 'ranked', 'tournament', 'seats', 'party', 'pending', 'awaySince'];
+const SAVED_FIELDS = ['code', 'game', 'host', 'friendsOnly', 'private', 'maxPlayers', 'members', 'started', 'state', 'views', 'chat', 'gameNo', 'reportedKeys', 'boosts', 'ranked', 'tournament', 'seats', 'party', 'pending', 'awaySince', 'startedAt', 'lastResultAt', 'acts'];
 let roomsTimer = null;
 function roomsJson() { return JSON.stringify({ savedAt: Date.now(), rooms: [...rooms.values()].map(r => Object.fromEntries(SAVED_FIELDS.map(k => [k, r[k] ?? null]))) }) }
 // At most one write a second, even while a host is sending many updates.
@@ -458,11 +461,22 @@ function saveRoomsNow() { clearTimeout(roomsTimer); roomsTimer = null; try { fs.
   }
 }
 // Graceful shutdown: save everything, tell browsers to reconnect (they resume where they were), then exit.
+// Discord alerts (downtime is checked by scripts/watchdog.js; crashes are reported from here).
+const alerts = Alerts.create(process.env.DISCORD_ALERT_WEBHOOK);
+const RUN_MARKER = path.join(DATA_DIR, '.running');
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => {
+  Alerts.endRun(RUN_MARKER);
   saveRoomsNow();
   try { if (platform) platform.flush(); Store.flushAll(); clearTimeout(persistTimer); Store.writeAtomic(SESSION_FILE, JSON.stringify(Object.fromEntries(sessions))) } catch (e) { console.error('Shutdown save failed:', e.message) }
   for (const c of wss.clients) try { c.close(1012, 'restarting') } catch { }
   setTimeout(() => process.exit(0), 150);
+});
+// A crash: save what we can, tell Discord, and exit so systemd restarts the server.
+process.on('uncaughtException', e => {
+  console.error('Crashed:', e && e.stack || e);
+  try { saveRoomsNow(); if (platform) platform.flush(); Store.flushAll() } catch { }
+  alerts.send('⚠️ The arcade server crashed and is restarting: ' + String(e && e.message || e).slice(0, 200), { force: true }).finally(() => process.exit(1));
+  setTimeout(() => process.exit(1), 4000).unref();
 });
 function newCode() {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -503,12 +517,14 @@ function detach(ws) {
   }
 }
 function migrateHost(room) {
-  const next = room.members.find(m => m.id !== room.host && isOnline(room, m.id));
+  // Spectators never become host: the host runs the game.
+  const next = room.members.find(m => m.id !== room.host && !m.spectator && isOnline(room, m.id));
   if (!next) return;
   room.host = next.id;
   broadcastRoom(room); saveRooms();
   if (room.started && room.state) toUser(room, next.id, { t: 'resume', state: room.state });
 }
+const playersIn = room => room.members.filter(m => !m.watchOnly).length;
 function removeMember(room, uid) {
   room.members = room.members.filter(m => m.id !== uid);
   for (const ws of room.conns.get(uid) || []) if (ws.room === room) ws.room = null;
@@ -531,7 +547,9 @@ server.on('upgrade', (req, socket, head) => {
   if (platform.banned(user.id)) { socket.write('HTTP/1.1 403 Forbidden\r\n\r\n'); socket.destroy(); return }
   // Only this site's pages may open a socket with the player's cookie.
   const origin = req.headers.origin; if (origin) { let host = ''; try { host = new URL(origin).host } catch { } if (host !== req.headers.host) { socket.write('HTTP/1.1 403 Forbidden\r\n\r\n'); socket.destroy(); return } }
-  wss.handleUpgrade(req, socket, head, ws => { ws.user = user; wss.emit('connection', ws) });
+  // Only a keyed hash of the address is kept, on the socket, for same-network checks in ranked.
+  const net = AntiCheat.netKey(AntiCheat.ipOf(req));
+  wss.handleUpgrade(req, socket, head, ws => { ws.user = user; ws.net = net; wss.emit('connection', ws) });
 });
 
 wss.on('connection', ws => {
@@ -564,11 +582,15 @@ wss.on('connection', ws => {
         const r = rooms.get(String(msg.code || '').toUpperCase().trim());
         if (!r) return send(ws, { t: 'error', code: 'no-room', msg: 'That room code does not exist or has expired.' });
         if (msg.game && r.game !== msg.game) return send(ws, { t: 'redirect', game: r.game, code: r.code });
-        if (!r.members.some(m => m.id === uid)) {
+        const adminWatch = !!msg.watch && platform.isAdmin(uid);
+        if (!r.members.some(m => m.id === uid) && adminWatch) {
+          if (r.members.length >= 40) return send(ws, { t: 'error', code: 'full', msg: 'That room is full.' });
+          r.members.push({ id: uid, name: ws.user.name, avatar: ws.user.avatar, spectator: true, watchOnly: true });
+        } else if (!r.members.some(m => m.id === uid)) {
           if (r.friendsOnly && !areFriends(r.host, uid)) return send(ws, { t: 'error', code: 'friends-only', msg: 'That room is for the host\x27s friends only. Ask them to add you as a friend.' });
           const pol = platform.joinPolicy(r, uid);
           if (pol.error) return send(ws, { t: 'error', code: 'no-room', msg: pol.error });
-          if (!pol.spectator && r.members.length >= (r.maxPlayers || MAX_MEMBERS)) return send(ws, { t: 'error', code: 'full', msg: 'That room is full.' });
+          if (!pol.spectator && playersIn(r) >= (r.maxPlayers || MAX_MEMBERS)) return send(ws, { t: 'error', code: 'full', msg: 'That room is full.' });
           if (r.members.length >= 40) return send(ws, { t: 'error', code: 'full', msg: 'That room is full.' });
           r.members.push({ id: uid, name: ws.user.name, avatar: ws.user.avatar, ...(pol.spectator ? { spectator: true } : {}) });
         }
@@ -580,7 +602,7 @@ wss.on('connection', ws => {
           r.hostTimer = setTimeout(() => { r.hostTimer = null; if (!isOnline(r, r.host)) migrateHost(r) }, HOST_GRACE_MS);
         if (r.started && r.state) {
           if (r.host === uid) { clearTimeout(r.hostTimer); send(ws, { t: 'resume', state: r.state }) }
-          else send(ws, { t: 'state', s: viewFor(r, uid) });
+          else { const delay = platform.spectatorDelay(r, uid), m2 = { t: 'state', s: viewFor(r, uid) }; if (delay) setTimeout(() => send(ws, m2), delay); else send(ws, m2) }
         }
         break;
       }
@@ -620,6 +642,7 @@ wss.on('connection', ws => {
         if (room.seats && !room.seats.every(id => isOnline(room, id))) return send(ws, { t: 'error', msg: 'Waiting for your opponent to join.' });
         if ((room.ranked && room.ranked.done) || (room.tournament && room.tournament.done)) return send(ws, { t: 'error', msg: 'This match is over. Find a new one from the menu.' });
         room.started = true; room.state = null; room.views = null; room.gameNo = (room.gameNo || 0) + 1;
+        room.startedAt = Date.now(); room.lastResultAt = null; room.acts = {}; room.floods = {};
         room.boosts = {};
         if (platform.onStart(room).allowBoosts) {
           for (const m of room.members) if (!m.spectator && isOnline(room, m.id) && wallets[m.id]) { const used = Wallet.takeBoosts(walletOf(m.id), room.game); if (used.length) room.boosts[m.id] = used }
@@ -631,11 +654,12 @@ wss.on('connection', ws => {
         if (!isHost) return;
         room.started = false; room.state = null; room.views = null;
         // Watchers of the last game can play the next one (except in ranked or tournament matches).
-        if (!room.seats) for (const m of room.members) delete m.spectator;
+        if (!room.seats) for (const m of room.members) if (!m.watchOnly) delete m.spectator;
         broadcastRoom(room); saveRooms();
         break;
       case 'action':
         if (!room || !room.started) return;
+        if (!platform.allowAction(ws, room, uid)) return;
         if (!isOnline(room, room.host)) return send(ws, { t: 'error', msg: 'The host is reconnecting. Try again in a moment.' });
         toUser(room, room.host, { t: 'action', uid, a: msg.a });
         break;
@@ -647,10 +671,15 @@ wss.on('connection', ws => {
         const players = [...new Set((msg.players || []).map(String))].filter(id => ids.has(id));
         const winners = [...new Set((msg.winners || []).map(String))].filter(id => players.includes(id));
         if (!players.length) return;
-        room.reportedKeys = (room.reportedKeys || []).concat(key).slice(-60); recordResult(room.game, players, winners, room.code + ':' + key); saveRooms();
+        room.reportedKeys = (room.reportedKeys || []).concat(key).slice(-60);
+        // Anti-cheat: results that came in impossibly fast, or from a player under review, are not recorded.
+        const chk = platform.checkReport(room, players, winners, key);
+        if (!chk.ok) { saveRooms(); return send(ws, { t: 'error', msg: chk.msg }) }
+        room.lastResultAt = Date.now();
+        recordResult(room.game, players, winners, room.code + ':' + key); saveRooms();
         for (const id of players) toUser(room, id, { t: 'progression', career: Career.publicCareer(stats.users[id]), match: stats.users[id].history[0] });
         // Coins, challenges, season XP, ratings and the rest follow once other players confirm the result.
-        platform.onResult(room, { key, matchId: room.code + ':' + key, players, winners, bots: Number(msg.bots) || 0 });
+        platform.onResult(room, { key, matchId: room.code + ':' + key, players, winners, bots: Number(msg.bots) || 0, suspect: chk.suspect });
         break;
       }
       case 'confirm':
@@ -660,7 +689,7 @@ wss.on('connection', ws => {
       case 'quick': {
         // Quick Play: the fullest open public room of this game with a free seat, if any.
         if (!GAMES.has(msg.game)) return;
-        const open = [...rooms.values()].filter(r => r.game === msg.game && !r.started && !r.private && !r.friendsOnly && isOnline(r, r.host) && r.members.length < (r.maxPlayers || MAX_MEMBERS))
+        const open = [...rooms.values()].filter(r => r.game === msg.game && !r.started && !r.private && !r.friendsOnly && isOnline(r, r.host) && playersIn(r) < (r.maxPlayers || MAX_MEMBERS))
           .sort((a, b) => b.members.length - a.members.length)[0];
         send(ws, { t: 'quickRoom', code: open ? open.code : null });
         break;
@@ -699,8 +728,15 @@ wss.on('connection', ws => {
   });
 });
 
-platform = Platform.init({ app, DATA_DIR, userOf, social, stats, wallets, walletOf, persistWallets, persistStats, persistSocial, cosOf, brief, areFriends, friendsOf, notifyUser, rooms, isOnline, broadcastRoom, toUser, saveRooms, newCode, GAMES, BASE_URL, ADMIN_IDS, STRIPE_KEY, STRIPE_WEBHOOK, onlineNow, wss, refreshRooms, endSessions });
+platform = Platform.init({ app, DATA_DIR, userOf, social, stats, wallets, walletOf, persistWallets, persistStats, persistSocial, cosOf, brief, areFriends, friendsOf, notifyUser, rooms, isOnline, broadcastRoom, toUser, saveRooms, newCode, GAMES, BASE_URL, ADMIN_IDS, STRIPE_KEY, STRIPE_WEBHOOK, onlineNow, wss, refreshRooms, endSessions, alerts });
 // Pages and static files are registered after the API so API routes always win.
+// The admin page only exists for admins: everyone else, logged in or not, gets a plain 404.
+app.use((req, res, next) => {
+  let p; try { p = decodeURIComponent(req.path) } catch { p = req.path } p = path.posix.normalize(p);
+  if (!/^\/+admin(\.html)?\/*$/i.test(p)) return next();
+  const u = userOf(req); if (u && platform.isAdmin(u.id)) { res.set('Cache-Control', 'no-store'); return next() }
+  res.set('Cache-Control', 'no-store').status(404).type('text').send('Not found');
+});
 app.use(pagesRouter);
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
@@ -710,6 +746,7 @@ process.on('unhandledRejection', e => Log.error('unhandled rejection', { err: St
 // HOST=127.0.0.1 keeps the app private when it sits behind a reverse proxy.
 server.listen(PORT, process.env.HOST || undefined, () => {
   console.log(`Game Night Arcade running at ${BASE_URL}`);
+  if (Alerts.startRun(RUN_MARKER).unclean) alerts.send('⚠️ The arcade server restarted after stopping unexpectedly (crash, out of memory or a server reboot). It is back up now.', { force: true });
   if (!CLIENT_ID || !CLIENT_SECRET) console.log('Discord login is NOT configured. Copy .env.example to .env and fill it in.');
   if (DEV_LOGIN) console.log('DEV_LOGIN is on: anyone can log in without Discord. Turn it off before sharing.');
 });

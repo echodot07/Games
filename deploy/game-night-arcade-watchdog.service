@@ -1,0 +1,9 @@
+[Unit]
+Description=Game Night Arcade downtime check (posts to Discord)
+
+[Service]
+Type=oneshot
+User=arcade
+WorkingDirectory=/opt/game-night-arcade
+EnvironmentFile=/etc/game-night-arcade.env
+ExecStart=/usr/bin/env node scripts/watchdog.js

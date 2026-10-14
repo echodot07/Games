@@ -73,6 +73,7 @@ const Hub = (() => {
     switch (m.t) {
       case 'reward:earned': {
         if (m.farm) { H.card('🧊', 'Rewards paused for this matchup', m.msg, { ms: 7000 }); return true }
+        if (m.held) { H.card('🛡️', 'Rewards paused', m.msg, { ms: 7000 }); return true }
         const parts = []; if (m.coins) parts.push('+' + m.coins + ' 🪙'); if (m.seasonXp) parts.push('+' + m.seasonXp + ' season XP');
         if (parts.length) H.card('🎁', 'Match rewards', parts.join(' · ') + (m.seasonLevel ? ' · Season level ' + m.seasonLevel + '!' : ''), { cls: m.coins ? 'gold' : '' });
         for (const x of m.mastery || []) H.card(x.items && x.items.length ? '🏅' : '⭐', 'Mastery level ' + x.level, (x.coins ? '+' + x.coins + ' 🪙' : '') + (x.items && x.items.length ? ' · new title unlocked' : ''), { cls: 'gold', ms: 8000 });
@@ -112,9 +113,26 @@ const Hub = (() => {
       case 'gift': H.card('🎁', (m.from ? m.from.name : 'A friend') + ' sent you a gift!', m.item ? m.item.icon + ' ' + m.item.name : '', { cls: 'gold', buttons: [{ label: 'Wear it', href: '/shop.html#owned' }], ms: 10000 }); play('coin'); return true;
       case 'coins': if (me) { me.coins = m.coins; H.paintCoins() } if (!onGame()) H.card('🪙', m.why === 'purchase' ? m.n + ' coins added. Thanks!' : (m.n > 0 ? '+' : '') + m.n + ' coins', ''); return !onGame();
       case 'invite': if (onGame()) return false; H.card('🎮', m.inv.name + ' invited you to play', m.inv.game, { buttons: [{ label: 'Join', href: '/games/' + m.inv.game + '.html?room=' + m.inv.code }], ms: 30000 }); return true;
+      case 'announce': H.announce(m.list || []); return true;
+      case 'gift:admin': {
+        if (me && typeof m.wallet === 'number') { me.coins = m.wallet; H.paintCoins() }
+        const what = [m.coins ? '+' + m.coins + ' 🪙' : '', m.item ? m.item.icon + ' ' + m.item.name : ''].filter(Boolean).join(' · ');
+        H.card('🎁', 'A gift from the arcade!', what + (m.message ? ' — ' + m.message : ''), { cls: 'gold', ms: 12000, buttons: m.item ? [{ label: 'See it', href: '/shop.html#owned' }] : [] }); play('coin'); return true;
+      }
       case 'victory': return false;
     }
     return false;
+  };
+  // Announcements from admins: a banner at the top of the page. Dismissed ones stay hidden on this device.
+  H.announce = list => {
+    let gone = []; try { gone = JSON.parse(localStorage.getItem('annGone') || '[]') } catch { }
+    const show = list.filter(a => !gone.includes(a.id)), icon = { info: '📣', event: '🎉', warning: '⚠️' };
+    let bar = document.getElementById('annBar');
+    if (!show.length) { if (bar) bar.remove(); return }
+    if (!bar) { bar = document.createElement('div'); bar.id = 'annBar'; bar.setAttribute('role', 'status'); document.body.prepend(bar) }
+    const safeLink = l => typeof l === 'string' && l.startsWith('/') && !l.startsWith('//');
+    bar.innerHTML = show.map(a => `<div class="ann ${esc(a.kind)}"><i>${icon[a.kind] || '📣'}</i><span>${esc(a.text)}</span>${safeLink(a.link) ? `<a class="primary" href="${esc(a.link)}">Open</a>` : ''}<button type="button" aria-label="Dismiss" data-ann="${esc(a.id)}">✕</button></div>`).join('');
+    bar.querySelectorAll('[data-ann]').forEach(b => b.onclick = () => { gone.push(b.dataset.ann); try { localStorage.setItem('annGone', JSON.stringify(gone.slice(-30))) } catch { } b.closest('.ann').remove(); if (!bar.children.length) bar.remove() });
   };
   H.paintCoins = () => document.querySelectorAll('.coinChip b, [data-coins]').forEach(el => el.textContent = (me && me.coins) || 0);
   // Socket for pages without a game (game pages already have one through net.js).

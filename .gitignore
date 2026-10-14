@@ -16,3 +16,5 @@ node_modules/
 .ledger.jsonl
 *.json.tmp
 backups/
+.watchdog.json
+.running
